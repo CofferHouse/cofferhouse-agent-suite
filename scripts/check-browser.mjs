@@ -592,9 +592,9 @@ try {
     await earnGuardian.locator('.guardian-earn-record').click();
     assert.equal(await earnGuardian.locator('.guardian-earn-history-entries li').count(),2);
     assert.match(await earnGuardian.locator('.guardian-earn-history-target').first().innerText(),/Comparable dated observations/);
-    const historyDownload=page.waitForEvent('download');
+    const earnObservationHistoryDownload=page.waitForEvent('download');
     await earnGuardian.locator('.guardian-earn-history-download').click();
-    const earnHistory=JSON.parse(await readFile(await (await historyDownload).path(),'utf8'));
+    const earnHistory=JSON.parse(await readFile(await (await earnObservationHistoryDownload).path(),'utf8'));
     assert.equal(verifyReceiptDocument(earnHistory).valid,true);
     assert.equal(earnHistory.entries.length,2);
     assert.equal(earnHistory.entries[0].signals.sourceReviewReceiptId,sourceReviewReceipt.receiptId);
