@@ -1,3 +1,5 @@
+import lighterRobinhoodHandler from "../server/scout/lighter-robinhood.js";
+import gatewayMeteoraHandler from "../server/scout/gateway-meteora.js";
 import solanaFeeHandler from "../server/scout/solana-transaction-fees.js";
 import meteoraHistoryHandler from "../server/scout/meteora-history.js";
 import liquidityCashflowsHandler from "../server/strategy/liquidity-cashflows.js";
@@ -37,6 +39,8 @@ import gatewayHandler from "../server/app-kits/gateway.js";
 import vaultExposureHandler from "../server/app-kits/vault-exposure.js";
 
 const routes = new Map([
+  ["/api/scout/lighter-robinhood", lighterRobinhoodHandler],
+  ["/api/scout/gateway-meteora", gatewayMeteoraHandler],
   ["/api/scout/solana-transaction-fees", solanaFeeHandler],
   ["/api/scout/meteora-history", meteoraHistoryHandler],
   ["/api/strategy/liquidity-cashflows", liquidityCashflowsHandler],

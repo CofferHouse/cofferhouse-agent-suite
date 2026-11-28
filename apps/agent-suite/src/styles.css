@@ -485,3 +485,11 @@ html:is([lang='zh-CN'],[lang='ja'],[lang='hi']) :is(h1,h2,h3,h4,.holder-language
 .guardian-earn-history code { white-space: normal; overflow-wrap: anywhere; }
 .guardian-earn-history-target { padding-block: .7rem; border-top: 1px solid var(--line, #48505b); }
 .guardian-earn-panel button { margin: .3rem .3rem .3rem 0; }
+
+.public-venue-research { min-width: 0; }
+.public-venue-form { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); gap: 12px; align-items: end; margin-block: 16px; }
+.public-venue-form label { display: grid; gap: 7px; min-width: 0; }
+.public-venue-form :is(input,select,button) { box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; }
+.public-venue-research :is(p,dd,code) { overflow-wrap: anywhere; }
+.public-venue-research dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,200px),1fr)); gap: 12px; }
+.public-venue-research dd { margin: 5px 0 0; }

@@ -1,3 +1,4 @@
+import { createPublicVenueState, publicVenueHtml, mountPublicVenue } from "../../../packages/agent-modules/public-venue-view.js";
 import { createGuardianEarnState, syncGuardianEarn, guardianEarnHtml, mountGuardianEarn } from "../../../packages/agent-modules/guardian-earn-view.js";
 import { createIdleCapitalState, idleCapitalHtml, mountIdleCapital, reconcileIdleCapitalSource } from "../../../packages/agent-modules/idle-capital-view.js";
 import { evaluateLiquidityCashflows } from "../../../packages/agent-modules/liquidity-cashflows.js";
@@ -89,6 +90,7 @@ let holderIdentityBusy = false;
 let stopWalletSessionWatch = () => {};
 let coinbaseState = { mode: 'idle', product: 'BTC-USD', observation: null, preview: null };
 let solanaDiscoveryState = { mode: "idle", status: null, tokens: [] };
+const publicVenueState = createPublicVenueState();
 let meteoraState = { mode: "idle", ...defaultLiquidityFilters, observation: null };
 let meteoraHistoryState = { mode: "idle", history: null, costs: [], cashflows: null };
 let meteoraHistoryRequest = 0;
@@ -333,6 +335,7 @@ function render() {
         ${scoutDiscoveryHtml(scoutDiscoveryState)}
         ${solanaDiscoveryHtml(solanaDiscoveryState)}
         ${meteoraHtml(meteoraState)}
+        ${publicVenueHtml(publicVenueState)}
         ${meteoraPositionHtml(meteoraPositionState)}
         ${meteoraComparisonHtml(meteoraBaselineState, meteoraPositionState.result?.observation)}
         ${meteoraHistoryHtml(meteoraHistoryState, meteoraPositionState.result?.observation)}
@@ -818,6 +821,7 @@ function render() {
   mountMembershipRoom();
   mountBotLab();
   mountIdleCapital(app, idleCapitalState, { download: downloadScoutReceipt, getEarnData: () => earnKitState.mode === 'ready' ? earnKitState.data : null, refreshEarn: loadEarnKitVaults, openGuardian: () => openSuiteView("guardian") });
+  mountPublicVenue(app, publicVenueState, { download: downloadScoutReceipt });
   mountGuardianEarn(app, guardianEarnState, idleCapitalState.saved.sourceReview, { download: downloadScoutReceipt, openStrategy: () => openSuiteView("strategy") });
   document.querySelectorAll(".suite-view").forEach((view) => {
     const isActive = view.classList.contains("is-active");
@@ -867,6 +871,8 @@ function render() {
   });
   document.querySelectorAll(".meteora-use-pool").forEach(button => button.addEventListener("click", () => {
     ++meteoraHistoryRequest;
+    publicVenueState.gateway.generation++;
+    Object.assign(publicVenueState.gateway, {pool: button.dataset.pool, mode:"idle", observation:null, receipt:null});
     meteoraHistoryState = { mode: "idle", history: null, costs: [], cashflows: null };
     meteoraPositionState = { ...meteoraPositionState, mode: "idle", pool: button.dataset.pool, result: null };
     render();
