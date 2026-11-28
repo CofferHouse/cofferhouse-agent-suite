@@ -81,6 +81,14 @@ test('endpoint failures do not expose secrets and router resolves both rewritten
  const handler=createGatewayMeteoraHandler({read:async()=>{throw Error(env.HUMMINGBOT_READ_TOKEN);}});const r=await handler({method:'GET',url:'/api/scout/gateway-meteora?pool='+venuePool},mock());assert.equal(r.code,502);assert.ok(!JSON.stringify(r.body).includes(env.HUMMINGBOT_READ_TOKEN));
  for(const endpoint of ['scout/lighter-robinhood','scout/gateway-meteora']){const res=mock();await apiHandler({method:'POST',url:'/api?endpoint='+endpoint},res);assert.equal(res.code,405);assert.equal(res.headers['Cache-Control'],'no-store');}
 });
+test('Vercel catch-all path metadata is accepted only for the routed operation',async()=>{
+ const lighter=createLighterRobinhoodHandler({read:async target=>({target})});
+ const gateway=createGatewayMeteoraHandler({read:async pool=>({status:'NOT_CONFIGURED',configured:false,pool})});
+ const one=await lighter({method:'GET',url:'/api?endpoint=scout%2Flighter-robinhood&path=scout%2Flighter-robinhood&marketType=spot&marketId=2058'},mock());
+ assert.equal(one.code,200);assert.deepEqual(one.body.observation.target,{marketType:'spot',marketId:'2058'});
+ const two=await gateway({method:'GET',url:'/api?endpoint=scout%2Fgateway-meteora&path=scout%2Fgateway-meteora&pool='+venuePool},mock());assert.equal(two.code,200);
+ for(const query of ['path=scout%2Fother','path=https%3A%2F%2Fevil.example','path=scout%2Flighter-robinhood&marketType=spot&marketType=perp'])assert.equal((await lighter({method:'GET',url:'/api?endpoint=scout%2Flighter-robinhood&'+query},mock())).code,400);
+});
 test('venue receipts retain non-execution boundaries and detect changed observations',()=>{
  for(const observation of [normalizeLighterCatalog(venueCatalog(),'spot',at),normalizeLighterBook(venueBook(),market(),at),normalizeGatewayMeteoraPool(gatewayPool(),venuePool,at)]){
   const r=createPublicVenueReceipt(observation);assert.equal(verifyReceiptDocument(r).valid,true);assert.deepEqual(r.execution,{enabled:false,signed:false,submitted:false});r.observation.source='changed';assert.equal(verifyReceiptDocument(r).valid,false);
