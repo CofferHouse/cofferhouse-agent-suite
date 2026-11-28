@@ -578,10 +578,38 @@ try {
     assert.equal(await earnGuardian.locator('.guardian-earn-download').count(),0);
     await earnGuardian.locator('button[type="submit"]').click();
     await earnGuardian.locator('.guardian-earn-download').waitFor();
+    const readsBeforeRecording=earnRequestCount;
+    await earnGuardian.locator('.guardian-earn-record').click();
+    assert.equal(await earnGuardian.locator('.guardian-earn-history-entries li').count(),1);
+    await earnGuardian.locator('.guardian-earn-record').click();
+    assert.equal(await earnGuardian.locator('.guardian-earn-history-entries li').count(),1);
+    assert.match(await earnGuardian.locator('.guardian-earn-history-status').innerText(),/Not recorded/);
+    assert.equal(earnRequestCount,readsBeforeRecording);
+    await earnGuardian.locator('.guardian-earn-open-strategy').click();
+    await idle.locator('.idle-source-review-run').click();
+    await idle.locator('.idle-source-review-download').waitFor();
+    await idle.locator('.idle-source-review-open-guardian').click();
+    await earnGuardian.locator('.guardian-earn-record').click();
+    assert.equal(await earnGuardian.locator('.guardian-earn-history-entries li').count(),2);
+    assert.match(await earnGuardian.locator('.guardian-earn-history-target').first().innerText(),/Comparable dated observations/);
+    const historyDownload=page.waitForEvent('download');
+    await earnGuardian.locator('.guardian-earn-history-download').click();
+    const earnHistory=JSON.parse(await readFile(await (await historyDownload).path(),'utf8'));
+    assert.equal(verifyReceiptDocument(earnHistory).valid,true);
+    assert.equal(earnHistory.entries.length,2);
+    assert.equal(earnHistory.entries[0].signals.sourceReviewReceiptId,sourceReviewReceipt.receiptId);
+    assert.equal(earnHistory.entries[0].signals.limits.liquidityDropPct,'90.25');
+    assert.equal(earnHistory.comparison.targets[0].status,'COMPARABLE');
+    assert.ok(earnHistory.comparison.targets[0].persisted.length>0);
+    assert.equal(earnHistory.comparison.recoveryVerified,false);
+    assert.deepEqual(earnHistory.execution,{prepared:false,signed:false,submitted:false});
+    assert.equal(earnHistory.delivery.sent,false);
     for(const [language,locale] of [['zh','zh-CN'],['ja','ja'],['hi','hi'],['es','es']]) {
       await page.locator('#holder-language').selectOption(language);
       await page.waitForFunction(locale=>document.documentElement.lang===locale,locale);
       assert.notEqual(await earnGuardian.locator('h3').innerText(),'Guardian · Earn review attention');
+      assert.notEqual(await earnGuardian.locator('.guardian-earn-history > h4').innerText(),'Earn observation history');
+      assert.notEqual(await earnGuardian.locator('.guardian-earn-history-download').innerText(),'DOWNLOAD EARN HISTORY');
       assert.notEqual(await earnGuardian.locator('.guardian-earn-download').innerText(),'DOWNLOAD GUARDIAN EARN SIGNALS');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);
     }
@@ -622,6 +650,14 @@ try {
     await idle.locator('.idle-source-review-open-guardian').click();
     assert.match(await earnGuardian.locator('.guardian-earn-target h4').first().innerText(),/Priority: evidence needed/);
     assert.ok(!(await earnGuardian.innerText()).includes('Priority: high'));
+    await earnGuardian.locator('.guardian-earn-record').click();
+    assert.equal(await earnGuardian.locator('.guardian-earn-history-entries li').count(),3);
+    assert.match(await earnGuardian.locator('.guardian-earn-history-target').first().innerText(),/Incomplete evidence: no recovery conclusion/);
+    assert.ok(!(await earnGuardian.locator('.guardian-earn-history-target').first().innerText()).includes('Signals no longer reported'));
+    await earnGuardian.locator('.guardian-earn-history-clear').click();
+    assert.equal(await earnGuardian.locator('.guardian-earn-history-entries li').count(),0);
+    assert.equal(await earnGuardian.locator('.guardian-earn-history-download').count(),0);
+    assert.equal(await earnGuardian.locator('.guardian-earn-download').count(),1);
     await earnGuardian.locator('.guardian-earn-open-strategy').click();
 
     await idle.locator('button[type="submit"]').click();

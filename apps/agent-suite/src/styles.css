@@ -478,3 +478,10 @@ html:is([lang='zh-CN'],[lang='ja'],[lang='hi']) :is(h1,h2,h3,h4,.holder-language
 .guardian-earn-limits input { width: 100%; min-width: 0; box-sizing: border-box; }
 .guardian-earn-target { padding: 1rem; margin: 1rem 0; border: 1px solid var(--line, #48505b); border-radius: 12px; overflow-wrap: anywhere; }
 .guardian-earn-output p, .guardian-earn-panel button { overflow-wrap: anywhere; max-width: 100%; }
+
+.guardian-earn-history { margin-top: 1.2rem; padding: 1rem; border: 1px solid var(--line, #48505b); min-width: 0; overflow-wrap: anywhere; }
+.guardian-earn-history-entries { padding-left: 1.4rem; }
+.guardian-earn-history-entries li { display: grid; gap: .4rem; margin-bottom: 1rem; min-width: 0; }
+.guardian-earn-history code { white-space: normal; overflow-wrap: anywhere; }
+.guardian-earn-history-target { padding-block: .7rem; border-top: 1px solid var(--line, #48505b); }
+.guardian-earn-panel button { margin: .3rem .3rem .3rem 0; }
