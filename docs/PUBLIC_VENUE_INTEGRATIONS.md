@@ -106,7 +106,7 @@ The public research contract is version 1.5.0 with eleven operations. The two ne
 operations are `readRobinhoodLighterMarkets` and `readGatewayMeteoraPool`.
 Capabilities distinguish local setup readiness from upstream availability;
 Gateway reports SETUP_REQUIRED when its operator configuration is absent/invalid.
-Both endpoints reject writes and unknown/repeated parameters. Responses use
+Both endpoints reject writes and unknown/repeated business parameters. Vercel catch-all routing metadata (`path` and `endpoint`) is accepted only when it matches the routed operation, and is never forwarded upstream. Responses use
 Cache-Control: no-store. No CofferHouse billing is enabled.
 
 Registered artifacts:

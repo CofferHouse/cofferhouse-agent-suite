@@ -1,3 +1,4 @@
+import { publicVenueQuery } from "./public-query.js";
 import { fetchLighterRobinhood,lighterMarketType,lighterMarketId } from '../../packages/arc-data/lighter-robinhood.js';
 export function createLighterRobinhoodHandler({read=fetchLighterRobinhood}={}) {
   return async(request,response)=>{
@@ -5,8 +6,7 @@ export function createLighterRobinhoodHandler({read=fetchLighterRobinhood}={}) {
     if(request.method!=='GET')return response.status(405).json({ok:false,error:'Method not allowed'});
     let target;
     try {
-      const p=new URL(request.url,'https://cofferhouse.invalid').searchParams;
-      if([...p.keys()].some(k=>!['endpoint','marketType','marketId'].includes(k)||p.getAll(k).length!==1))throw Error('Invalid query');
+      const p=publicVenueQuery(request.url,'scout/lighter-robinhood',['marketType','marketId']);
       target={marketType:lighterMarketType(p.get('marketType')??'spot')};
       if(p.has('marketId'))target.marketId=lighterMarketId(p.get('marketId'));
     }catch{return response.status(400).json({ok:false,error:'Invalid public market query'});}
