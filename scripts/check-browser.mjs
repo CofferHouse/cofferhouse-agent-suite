@@ -1,3 +1,6 @@
+import { normalizeLighterCatalog, normalizeLighterBook } from "../packages/arc-data/lighter-robinhood.js";
+import { normalizeGatewayMeteoraPool } from "../packages/arc-data/hummingbot-meteora.js";
+import { venuePool, venueCatalog, venueBook, gatewayPool } from "../test/fixtures/public-venues.js";
 import { fetchSolanaTransactionFees, METEORA_DLMM_PROGRAM } from "../packages/arc-data/solana-transaction-fees.js";
 import { normalizeMeteoraHistory } from "../packages/arc-data/meteora-history.js";
 import { normalizeCoinbaseProduct } from '../packages/arc-data/coinbase.js';
@@ -84,6 +87,8 @@ try {
     let failGateway = false;
     let failExposure = false;
     let failEarn = false;
+    let failPublicVenue=false, gatewayPoolConfigured=false, failGatewayPool=false;
+    let holdVenueBook=null, venueBookStarted=()=>{};
     let earnLiquidity = '1000000', earnApy = 0.05, earnStatus = 'active', holdEarn = null, earnStarted = null;
     let earnRequestCount = 0;
     let solanaConfigured = false;
@@ -97,7 +102,19 @@ try {
       const url = new URL(route.request().url());
       let status = 200;
       let body;
-      if (url.pathname === "/api/scout/solana-transaction-fees") {
+      if (url.pathname === "/api/scout/lighter-robinhood") {
+        assert.equal(route.request().method(),"GET");
+        if(url.searchParams.has('marketId')&&holdVenueBook){venueBookStarted();await holdVenueBook;}
+        if(failPublicVenue){status=502;body={ok:false};}
+        else {
+          const kind=url.searchParams.get('marketType'),catalog=normalizeLighterCatalog(venueCatalog(),kind,new Date().toISOString());
+          body={ok:true,observation:url.searchParams.has('marketId')?normalizeLighterBook(venueBook(),catalog.markets.find(m=>m.marketId===url.searchParams.get('marketId')),new Date().toISOString()):catalog};
+        }
+      } else if (url.pathname === "/api/scout/gateway-meteora") {
+        assert.equal(route.request().method(),"GET");assert.equal(url.searchParams.get('pool'),venuePool);
+        if(failGatewayPool){status=502;body={ok:false};}
+        else body=gatewayPoolConfigured?{ok:true,configured:true,status:'OBSERVED',observation:normalizeGatewayMeteoraPool(gatewayPool(),venuePool,new Date().toISOString())}:{ok:true,configured:false,status:'NOT_CONFIGURED'};
+      } else if (url.pathname === "/api/scout/solana-transaction-fees") {
         const input=route.request().postDataJSON();
         assert.deepEqual(input.signatures,[historySignature]);
         assert.equal(verifyReceiptDocument(input.historyReceipt).valid,true);
@@ -164,6 +181,65 @@ try {
     page.setDefaultTimeout(10_000);
     await page.goto(server.resolvedUrls.local[0]);
     await page.locator(".gateway-refresh").waitFor();
+    const venueResearch=page.locator('.public-venue-research');
+    await venueResearch.locator('.venue-catalog-form button').click();
+    await venueResearch.locator('.venue-catalog-download').waitFor();
+    await venueResearch.locator('.venue-book-form button').click();
+    await venueResearch.locator('.venue-book-download').waitFor();
+    const publicBookDownload=page.waitForEvent('download');
+    await venueResearch.locator('.venue-book-download').click();
+    const publicBookReceipt=JSON.parse(await readFile(await(await publicBookDownload).path(),'utf8'));
+    assert.equal(verifyReceiptDocument(publicBookReceipt).valid,true);
+    assert.equal(publicBookReceipt.observation.market.marketType,'spot');
+    assert.equal(publicBookReceipt.observation.spreadBps,'20');
+    assert.deepEqual(publicBookReceipt.execution,{enabled:false,signed:false,submitted:false});
+    await venueResearch.locator('[name="marketType"]').selectOption('perp');
+    assert.equal(await venueResearch.locator('.venue-book-download').count(),0);
+    await venueResearch.locator('.venue-catalog-form button').click();
+    await venueResearch.locator('.venue-catalog-download').waitFor();
+    let releaseVenueBook;const venueBookDidStart=new Promise(resolve=>{venueBookStarted=resolve;});
+    holdVenueBook=new Promise(resolve=>{releaseVenueBook=resolve;});
+    await venueResearch.locator('.venue-book-form button').click();
+    await venueBookDidStart;
+    await venueResearch.locator('[name="marketType"]').selectOption('spot');
+    releaseVenueBook();holdVenueBook=null;
+    await page.waitForLoadState('networkidle');
+    assert.equal(await venueResearch.locator('.venue-book-download').count(),0);
+    assert.equal(await venueResearch.locator('.venue-book-form').count(),0);
+    await venueResearch.locator('.venue-catalog-form button').click();
+    await venueResearch.locator('.venue-catalog-download').waitFor();
+    failPublicVenue=true;
+    await venueResearch.locator('.venue-book-form button').click();
+    await venueResearch.getByText('Public market data is unavailable. Previous book evidence was cleared.',{exact:true}).waitFor();
+    assert.equal(await venueResearch.locator('.venue-book-download').count(),0);failPublicVenue=false;
+    await venueResearch.locator('[name="pool"]').fill(venuePool);
+    await venueResearch.locator('.venue-gateway-form button').click();
+    await venueResearch.getByText('Gateway read service is not configured. Existing Meteora research remains available.',{exact:true}).waitFor();
+    assert.equal(await venueResearch.locator('.venue-gateway-download').count(),0);
+    gatewayPoolConfigured=true;
+    await venueResearch.locator('.venue-gateway-form button').click();
+    await venueResearch.locator('.venue-gateway-download').waitFor();
+    const gatewayPoolDownload=page.waitForEvent('download');
+    await venueResearch.locator('.venue-gateway-download').click();
+    const gatewayPoolReceipt=JSON.parse(await readFile(await(await gatewayPoolDownload).path(),'utf8'));
+    assert.equal(verifyReceiptDocument(gatewayPoolReceipt).valid,true);
+    assert.equal(gatewayPoolReceipt.observation.price,'100.10');
+    assert.equal(gatewayPoolReceipt.observation.pool,venuePool);
+    assert.equal(gatewayPoolReceipt.observation.withdrawableLiquidityVerified,false);
+    for(const [language,locale]of [['zh','zh-CN'],['ja','ja'],['hi','hi'],['es','es']]){
+      await page.locator('#holder-language').selectOption(language);
+      await page.waitForFunction(locale=>document.documentElement.lang===locale,locale);
+      assert.notEqual(await venueResearch.locator('.lighter-research h3').innerText(),'Robinhood Chain · Lighter market research');
+      assert.notEqual(await venueResearch.locator('.venue-gateway-download').innerText(),'DOWNLOAD GATEWAY POOL EVIDENCE');
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);
+    }
+    await page.locator('#holder-language').selectOption('en');
+    await page.waitForFunction(()=>document.documentElement.lang==='en');
+    failGatewayPool=true;
+    await venueResearch.locator('.venue-gateway-form button').click();
+    await venueResearch.getByText('Gateway pool evidence is unavailable. Previous evidence was cleared.',{exact:true}).waitFor();
+    assert.equal(await venueResearch.locator('.venue-gateway-download').count(),0);failGatewayPool=false;
+
     const meteora=page.locator(".meteora-discovery");
     await meteora.locator('button[type="submit"]').click();
     await meteora.locator("tbody tr").waitFor();
