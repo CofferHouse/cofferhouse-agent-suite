@@ -23,3 +23,5 @@ export * from "./idle-capital-comparison-receipt.js";
 export * from "./idle-source-review-receipt.js";
 
 export { createGuardianEarnReceipt } from './guardian-earn-receipt.js';
+
+export { createGuardianEarnHistoryReceipt } from './guardian-earn-history-receipt.js';
