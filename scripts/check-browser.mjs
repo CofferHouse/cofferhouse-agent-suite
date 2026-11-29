@@ -88,6 +88,7 @@ try {
     let failExposure = false;
     let failEarn = false;
     let failPublicVenue=false, gatewayPoolConfigured=false, failGatewayPool=false;
+    let publicVenueReads=0;
     let holdVenueBook=null, venueBookStarted=()=>{};
     let earnLiquidity = '1000000', earnApy = 0.05, earnStatus = 'active', holdEarn = null, earnStarted = null;
     let earnRequestCount = 0;
@@ -103,6 +104,7 @@ try {
       let status = 200;
       let body;
       if (url.pathname === "/api/scout/lighter-robinhood") {
+        publicVenueReads++;
         assert.equal(route.request().method(),"GET");
         if(url.searchParams.has('marketId')&&holdVenueBook){venueBookStarted();await holdVenueBook;}
         if(failPublicVenue){status=502;body={ok:false};}
@@ -193,10 +195,54 @@ try {
     assert.equal(publicBookReceipt.observation.market.marketType,'spot');
     assert.equal(publicBookReceipt.observation.spreadBps,'20');
     assert.deepEqual(publicBookReceipt.execution,{enabled:false,signed:false,submitted:false});
+    assert.ok(publicBookReceipt.observation.asks.levels.length>0);
+    const sizePanel=venueResearch.locator('.lighter-size-panel');
+    assert.equal(await sizePanel.locator('[name="baseAmount"]').inputValue(),'');
+    assert.equal(await sizePanel.locator('[name="takerFeeBps"]').inputValue(),'');
+    const readsBeforeSize=publicVenueReads;
+    await sizePanel.locator('[name="baseAmount"]').fill('2');
+    await sizePanel.locator('button[type="submit"]').click();
+    await sizePanel.getByText('Enter both cost assumptions to model the full quote amount. Blank costs are unknown, not zero.',{exact:true}).waitFor();
+    await sizePanel.locator('[name="takerFeeBps"]').fill('10');
+    assert.equal(await sizePanel.locator('.lighter-size-download').count(),0);
+    await sizePanel.locator('[name="extraCostsQuote"]').fill('1');
+    await sizePanel.locator('button[type="submit"]').click();
+    await sizePanel.locator('.lighter-size-download').waitFor();
+    const sizeModelDownload=page.waitForEvent('download');
+    await sizePanel.locator('.lighter-size-download').click();
+    const sizeModelReceipt=JSON.parse(await readFile(await(await sizeModelDownload).path(),'utf8'));
+    assert.equal(verifyReceiptDocument(sizeModelReceipt).valid,true);
+    assert.equal(sizeModelReceipt.review.sourceReceiptId,publicBookReceipt.receiptId);
+    assert.equal(sizeModelReceipt.review.modeledTotalQuote,'201.4002');
+    assert.equal(sizeModelReceipt.review.coverage,'COVERED_BY_SAMPLE');
+    assert.equal(sizeModelReceipt.review.fillGuaranteed,false);
+    assert.deepEqual(sizeModelReceipt.execution,{enabled:false,signed:false,submitted:false});
+    await sizePanel.locator('[name="baseAmount"]').fill('3');
+    assert.equal(await sizePanel.locator('.lighter-size-download').count(),0);
+    await sizePanel.locator('button[type="submit"]').click();
+    await sizePanel.getByText('The sample covers only part of the request. Missing depth is unknown, not zero liquidity.',{exact:true}).waitFor();
+    for(const [language,locale]of [['zh','zh-CN'],['ja','ja'],['hi','hi'],['es','es']]){
+      await page.locator('#holder-language').selectOption(language);
+      await page.waitForFunction(locale=>document.documentElement.lang===locale,locale);
+      assert.notEqual(await sizePanel.locator('h4').innerText(),'Review a hypothetical spot size');
+      assert.notEqual(await sizePanel.locator('.lighter-size-download').innerText(),'DOWNLOAD SIZE MODEL');
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);
+    }
+    await page.locator('#holder-language').selectOption('en');
+    await page.waitForFunction(()=>document.documentElement.lang==='en');
+    assert.equal(publicVenueReads,readsBeforeSize);
+    await venueResearch.locator('.venue-book-form button').click();
+    await venueResearch.locator('.venue-book-download').waitFor();
+    assert.equal(await sizePanel.locator('.lighter-size-download').count(),0);
+
     await venueResearch.locator('[name="marketType"]').selectOption('perp');
     assert.equal(await venueResearch.locator('.venue-book-download').count(),0);
+    assert.equal(await sizePanel.count(),0);
     await venueResearch.locator('.venue-catalog-form button').click();
     await venueResearch.locator('.venue-catalog-download').waitFor();
+    await venueResearch.locator('.venue-book-form button').click();
+    await venueResearch.locator('.venue-book-download').waitFor();
+    assert.equal(await sizePanel.count(),0);
     let releaseVenueBook;const venueBookDidStart=new Promise(resolve=>{venueBookStarted=resolve;});
     holdVenueBook=new Promise(resolve=>{releaseVenueBook=resolve;});
     await venueResearch.locator('.venue-book-form button').click();

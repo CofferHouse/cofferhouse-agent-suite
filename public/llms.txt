@@ -29,3 +29,7 @@ POST /api/scout/solana-transaction-fees validates a sealed history receipt and r
 - GET /api/scout/lighter-robinhood?marketType=spot: active Robinhood Chain Lighter market sample. Supply marketId for bounded order-book evidence; perpetuals require marketType=perp. No account, private streams or order writes.
 - GET /api/scout/gateway-meteora?pool=PUBLIC_POOL_KEY: one Meteora pool through the operator-configured Hummingbot read proxy. NOT_CONFIGURED requires operator setup and is not an empty pool. No caller URLs or credentials.
 - Venue symbols do not verify token identity or shareholder rights. Books, pool balances and sampled bins are not complete exit liquidity, investment eligibility or realized profits.
+
+## Local spot size model
+
+New Lighter book observations include sanitized aggregated price levels. Holder Center evaluates caller-entered spot quantities locally with explicit cost assumptions and a source receipt no older than 60 seconds at evaluation. Partial depth is not extrapolated; missing costs remain unknown. Perpetual contract units, actual lot/minimum/balance/settlement rules, provider age and future fills remain unverified. This adds a downloadable size-model artifact, not a new public HTTP operation, trading permission or profit forecast.

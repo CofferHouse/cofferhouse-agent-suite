@@ -1,3 +1,4 @@
+import { lighterSizeHtml, mountLighterSize, clearLighterSize } from './lighter-size-view.js';
 import { escapeHtml as h } from '../shared/index.js';
 import { createPublicVenueReceipt } from '../evidence/public-venue-receipt.js';
 
@@ -5,7 +6,7 @@ export function createPublicVenueState(){return{lighter:{marketType:'spot',marke
 const val=v=>v===null||v===undefined?'—':h(v);
 function marketOutput(x){
   return (x.catalog?'<p><span>Active markets in response / displayed sample</span>: <span data-no-translate>'+h(x.catalog.available)+' / '+h(x.catalog.sampled)+'</span></p><button class="venue-catalog-download" type="button">DOWNLOAD MARKET CATALOG</button>':'')+
-    (x.book?'<div class="venue-book-output"><p><span>Order-book observation status</span>: <code data-no-translate>'+h(x.book.status)+'</code></p><p data-no-translate>'+h(x.book.market.symbol)+' · '+h(x.book.market.targetId)+'</p><dl>'+[['Best bid / best ask',val(x.book.bestBid)+' / '+val(x.book.bestAsk)],['Midpoint spread (basis points)',val(x.book.spreadBps)],['Sampled bid / ask orders',val(x.book.bids.sampledOrders)+' / '+val(x.book.asks.sampledOrders)],['Sampled bid / ask quote notional',val(x.book.bids.quoteNotional)+' / '+val(x.book.asks.quoteNotional)],['Provider quote units',val(x.book.market.quoteUnits)]].map(([label,value])=>'<div><dt>'+label+'</dt><dd data-no-translate>'+value+'</dd></div>').join('')+'</dl><p><span>Observed at</span>: <time data-no-translate>'+h(x.book.observedAt)+'</time></p><button class="venue-book-download" type="button">DOWNLOAD ORDER-BOOK EVIDENCE</button></div>':'');
+    (x.book?'<div class="venue-book-output"><p><span>Order-book observation status</span>: <code data-no-translate>'+h(x.book.status)+'</code></p><p data-no-translate>'+h(x.book.market.symbol)+' · '+h(x.book.market.targetId)+'</p><dl>'+[['Best bid / best ask',val(x.book.bestBid)+' / '+val(x.book.bestAsk)],['Midpoint spread (basis points)',val(x.book.spreadBps)],['Sampled bid / ask orders',val(x.book.bids.sampledOrders)+' / '+val(x.book.asks.sampledOrders)],['Sampled bid / ask quote notional',val(x.book.bids.quoteNotional)+' / '+val(x.book.asks.quoteNotional)],['Provider quote units',val(x.book.market.quoteUnits)]].map(([label,value])=>'<div><dt>'+label+'</dt><dd data-no-translate>'+value+'</dd></div>').join('')+'</dl><p><span>Observed at</span>: <time data-no-translate>'+h(x.book.observedAt)+'</time></p><button class="venue-book-download" type="button">DOWNLOAD ORDER-BOOK EVIDENCE</button>'+lighterSizeHtml(x)+'</div>':'');
 }
 function gatewayOutput(x){
   const o=x.observation;if(!o)return '';
@@ -22,12 +23,13 @@ export function mountPublicVenue(root,state,{fetcher=globalThis.fetch,download=(
   const panel=root.querySelector('.public-venue-research');if(!panel)return;
   const redraw=()=>{const current=root.querySelector('.public-venue-research');if(current){current.outerHTML=publicVenueHtml(state);mountPublicVenue(root,state,{fetcher,download});}};
   const x=state.lighter,g=state.gateway;
-  panel.querySelector('[name="marketType"]').addEventListener('change',event=>{x.marketType=event.target.value;x.generation++;x.catalog=null;x.book=null;x.catalogReceipt=null;x.bookReceipt=null;x.marketId='';x.mode='idle';redraw();});
-  panel.querySelector('[name="marketId"]')?.addEventListener('change',event=>{x.marketId=event.target.value;x.generation++;x.book=null;x.bookReceipt=null;x.mode='ready';redraw();});
+  mountLighterSize(panel,x,{download});
+  panel.querySelector('[name="marketType"]').addEventListener('change',event=>{clearLighterSize(x,true);x.marketType=event.target.value;x.generation++;x.catalog=null;x.book=null;x.catalogReceipt=null;x.bookReceipt=null;x.marketId='';x.mode='idle';redraw();});
+  panel.querySelector('[name="marketId"]')?.addEventListener('change',event=>{clearLighterSize(x,true);x.marketId=event.target.value;x.generation++;x.book=null;x.bookReceipt=null;x.mode='ready';redraw();});
   async function readMarket(mode){
     if(['catalog','book'].includes(x.mode))return;
     const generation=++x.generation,marketType=x.marketType,marketId=x.marketId;
-    x.mode=mode;x.book=null;x.bookReceipt=null;
+    clearLighterSize(x,mode==='catalog');x.mode=mode;x.book=null;x.bookReceipt=null;
     if(mode==='catalog'){x.catalog=null;x.catalogReceipt=null;x.marketId='';}redraw();
     try{
       const q=new URLSearchParams({marketType});if(mode==='book')q.set('marketId',marketId);

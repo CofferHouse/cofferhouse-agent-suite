@@ -150,3 +150,19 @@ calls on invalid input or missing setup, redirection/byte limits, token redactio
 receipt integrity, routing and capability readiness. Browser acceptance covers
 downloads, late responses after a type change, service absence/failure, clearing
 stale evidence, five languages and desktop/mobile layout using synthetic fixtures.
+
+## Local spot size review (November 29, 2026)
+
+New book observations also retain sanitized, aggregated price levels as `{price, base}` per side. Orders at the same price are combined with exact decimal arithmetic. The original sampled/active order counts and summary notionals remain available; public order IDs and account identifiers are not retained. This is an additive response field, not an additional upstream request or an assertion of full depth. Older downloaded books without levels must be refreshed before size modeling.
+
+The Holder Center can locally walk those levels for an explicitly entered buy or sell base quantity. Inputs start blank except the side selector; fees and extra costs are optional decimal-string assumptions in basis points and provider quote units. Blank costs stay unknown. Explicit zeros are allowed as assumptions, not treated as verified venue rates.
+
+The calculation verifies the source receipt seal, exact spot identity and disabled-execution/unverified-data flags, checks a two-sided non-crossed book and recomputes summaries from the retained levels. Local book age must be between zero and 60 seconds when evaluating; this does not authenticate upstream data age. Perpetuals are excluded because contract multipliers/units are not validated. Inputs reject negative, scientific-notation, numeric-coercion, nonfinite and over-precision amounts.
+
+The output reports requested/covered/uncovered base amounts, levels used, covered-sample notional, weighted average price and impact relative to the best same-side price. It never extrapolates beyond the observed sample. A partial sample cannot produce a modeled full trade fee or total quote amount. With full coverage and both cost assumptions entered, buys add the modeled fee and other costs; sells subtract them and preserve negative proceeds when costs exceed the proceeds. This is cash outlay/proceeds, not investment profit.
+
+Arithmetic uses BigInt at eighteen decimal places: buy notional/average and all modeled fees round up; sell notional/average round down. Outputs are not rounded to actual executable venue lot/tick precision. Fee assumptions are not verified against venue rules; balances, minimum size, lot size, token/issuer rights, settlement and later queue changes are not checked. The result does not authorize a trade, validate a strategy or guarantee a fill.
+
+Editing any modeled input invalidates its export. Refreshing the book clears the result; changing product/market or refreshing the catalog also resets assumptions to avoid carrying a size across assets. Late source responses retain the existing generation guard. The model makes no API or LLM calls. Its sealed `cofferhouse.robinhood.lighter-size-receipt.v1` export includes the original book receipt, assumptions, evaluation date, coverage, modeled quantities and disabled execution flags. A downloaded result stays a dated model and is not a fresh quote.
+
+Tests cover depth aggregation, partial fills, buy/sell math, unknown versus explicit-zero costs, conservative rounding, negative proceeds, source/timestamp/identity consistency and tampering. Browser acceptance checks input invalidation, downloadable results, local-only evaluation, refresh invalidation, derivative exclusion and five-language desktop/mobile layout.

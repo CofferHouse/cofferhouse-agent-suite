@@ -37,19 +37,20 @@ export function normalizeLighterBook(payload, market, observedAt=new Date().toIS
   if(!market||market.status!=='active'||market.frozen!==false||!['spot','perp'].includes(market.marketType)||market.marketId!==lighterMarketId(market.marketId)||market.targetId!=='robinhood:lighter:'+market.marketType+':'+market.marketId)throw Error('Invalid market binding');
   const seen=new Set();
   function side(rows, descending) {
-    let previous=null, totalBase=0n,totalQuote=0n,best=null,activeOrders=0;
+    let previous=null, totalBase=0n,totalQuote=0n,best=null,activeOrders=0;const levels=[];
     for(const row of rows){
       if(typeof row?.order_id!=='string'||!/^\d{1,40}$/.test(row.order_id)||seen.has(row.order_id))throw Error('Duplicate or invalid order');seen.add(row.order_id);
       const price=units(row.price),size=units(row.remaining_base_amount);
       if(price<=0n||previous!==null&&(descending?price>previous:price<previous))throw Error('Inconsistent book order');previous=price;
       if(size===0n)continue;
+      const last=levels.at(-1);if(last&&last.price===formatted(price))last.base=formatted(units(last.base)+size);else levels.push({price:formatted(price),base:formatted(size)});
       best??=price;totalBase+=size;totalQuote+=price*size;activeOrders++;
     }
-    return {best,activeOrders,sampledOrders:rows.length,base:formatted(totalBase),quoteNotional:formatted(totalQuote/SCALE)};
+    return {best,levels,activeOrders,sampledOrders:rows.length,base:formatted(totalBase),quoteNotional:formatted(totalQuote/SCALE)};
   }
   const asks=side(payload.asks,false),bids=side(payload.bids,true),both=asks.best!==null&&bids.best!==null,crossed=both&&bids.best>=asks.best;
   const spread=both&&!crossed?formatted((asks.best-bids.best)*20000n*SCALE/(asks.best+bids.best)):null;
-  const summary=s=>({sampledOrders:s.sampledOrders,activeOrders:s.activeOrders,base:s.base,quoteNotional:s.quoteNotional});
+  const summary=s=>({levels:s.levels,sampledOrders:s.sampledOrders,activeOrders:s.activeOrders,base:s.base,quoteNotional:s.quoteNotional});
   return {...base(observedAt),mode:'PUBLIC_BOOK_SAMPLE',status:crossed?'INCONSISTENT_BOOK':both?'OBSERVED':'INCOMPLETE_BOOK',market:{...market},bestBid:bids.best===null?null:formatted(bids.best),bestAsk:asks.best===null?null:formatted(asks.best),spreadBps:spread,bids:summary(bids),asks:summary(asks),sampleLimitPerSide:LIGHTER_BOOK_LIMIT,completeBookVerified:false,notice:'At most 25 orders per side, not full market liquidity. Spread uses the midpoint and excludes fees, funding, slippage, gas and data costs. Quotes can change before any trade. Snapshot completeness, provider freshness, asset rights and execution outcomes remain unverified. No order is created.'};
 }
 export async function fetchLighterRobinhood({marketType='spot',marketId}={}, {fetcher=globalThis.fetch,timeoutMs=10000,now=()=>new Date()}={}) {
