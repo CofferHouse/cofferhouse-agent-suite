@@ -188,7 +188,11 @@ try {
     await page.locator(".gateway-refresh").waitFor();
     const ai=page.locator('.ai-controls');
     await ai.locator('.ai-check').click();
-    await ai.getByText('RAETO SETUP REQUIRED',{exact:true}).waitFor();
+    await ai.getByText('MODEL CATALOG REQUIRED',{exact:true}).waitFor();
+    await ai.locator('[name=taskKind]').selectOption('analysis');
+    await ai.getByText('demo-top',{exact:true}).waitFor();
+    await ai.locator('[name=taskKind]').selectOption('summary');
+    await ai.getByText('demo-fast',{exact:true}).waitFor();
     await ai.locator('[name="periodUsd"]').fill('0.001');
     await ai.locator('[name="taskUsd"]').fill('0.0004');
     await ai.locator('[name="repeatLimit"]').fill('2');

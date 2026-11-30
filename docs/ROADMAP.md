@@ -114,11 +114,11 @@ Keep product controls aligned with implementation; preview controls do not grant
 | Liquidity/strategy | Meteora history/cashflow references, paper scenarios; Robinhood spot size model and HTTP research API | Cost reconciliation, reliable position monitoring and quality benchmarks; no profit guarantee |
 | Guardian | Earn attention/history and existing monitoring controls | Production alert/identity configuration and explicit holder subscriptions |
 | Holder experience | Five languages, local research controls, AI budget rehearsals and source-bound artifacts | Verified ownership/entitlements, server-enforced holder spending and account isolation |
-| AI operating costs | Shared reservation engine, durable operator routing budget, optional Raeto adapter; explicit setup status | Operator setup; authorization renewal/reconciliation; separately budgeted model inference |
+| AI operating costs | CofferHouse model selector, shared budget engine, durable operator estimates and explicit setup status | Verified holder authorization, renewal/reconciliation and metered direct inference |
 | Public venue infrastructure | Lighter spot/perpetual market reads and a separate spot-only size model | Operator-hosted Hummingbot Gateway read proxy for Meteora |
-| Distribution/B2A | Public read-only API with twelve research operations | Validate paid-report demand, terms and pricing before Raeto/directories/payments |
+| Distribution/B2A | Public read-only API with twelve research operations | Validate paid-report demand, terms and pricing before paid distribution |
 | Financial execution | Bounded previews and existing permission gates | Independent reviews, explicit scopes/allowlists and verified user approval before live actions |
 
-Raeto is optional infrastructure. Do not fund AI by automatically placing holder capital in vaults or borrowing against tokenized stocks. Do not mix AI credit costs with investment capital, NFT rewards, gas or actual portfolio return. NFT/ascension/rewards work remains a separate milestone rather than a dependency of public research.
+Do not fund AI by automatically placing holder capital in vaults or borrowing against tokenized stocks. Do not mix AI credit costs with investment capital, NFT rewards, gas or actual portfolio return. NFT/ascension/rewards work remains a separate milestone rather than a dependency of public research.
 
 Detailed delivered behavior, operator configuration and remaining gates: [AI controls](AI_AGENT_CONTROLS.md). References evaluated earlier (quant research engines, data adapters, agent payments and distribution tools) remain candidates subject to data rights, licensing, measured benefit and integration readiness; they are not all installed or live.

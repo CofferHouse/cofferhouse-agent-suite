@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { AI_AGENTS, usdUnits, updateAiBudget, aiBudgetTotals, stepHash } from '../packages/agent-modules/ai-budget.js';
 import { createAiControlsState,resetAiControls,createAiControlsReceipt,aiControlsHtml } from '../packages/agent-modules/ai-controls-view.js';
 import { createAiBudgetStore } from '../server/_ai-routing-budget.js';
-import { routeWithRaeto,raetoConfiguration } from '../server/_raeto.js';
+import { routeWithCofferHouse,aiRoutingConfiguration } from '../server/_ai-model-routing.js';
 import { createAiControlsHandler } from '../server/agent/ai-controls.js';
 import { verifyReceiptDocument } from '../packages/evidence/index.js';
 import { translateHolderText } from '../packages/ui/holder-i18n.js';
@@ -12,12 +12,16 @@ const now=Date.parse('2026-11-30T12:00:00Z');
 const policy={periodUsd:'0.001',taskUsd:'0.0004',maxCalls:10,repeatLimit:2};
 const initialize=(p=policy,agent='scout')=>updateAiBudget(null,{agent,action:'initialize',policy:p},now);
 const active=(p=policy)=>updateAiBudget(initialize(p),{agent:'scout',action:'resume'},now);
-const reserve=(book,id='op-1',changes={},clock=now)=>updateAiBudget(book,{agent:'scout',action:'reserve',operationId:id,taskId:'task-1',fingerprint:stepHash('same-step'),...changes},clock);
+const reserve=(book,id='op-1',changes={},clock=now)=>updateAiBudget(book,{agent:'scout',action:'reserve',operationId:id,taskId:'task-1',fingerprint:stepHash('same-step'),estimateUsd:'0.0002',...changes},clock);
 const settle=(book,id='op-1',actualUsd='0.0002')=>updateAiBudget(book,{agent:'scout',action:'settle',operationId:id,actualUsd},now);
 function memory(){let value=null;return {get:async()=>structuredClone(value),cas:async(key,before,next)=>{if(JSON.stringify(before)!==JSON.stringify(value))return false;value=structuredClone(next);return true;},read:()=>structuredClone(value)};}
-const env={RAETO_ROUTING_KEY:'routing-only-fixture-key',RAETO_ROUTING_ENABLED:'true',SCOUT_OPERATOR_TOKEN:'operator-fixture-token'};
-const routeInput=(changes={})=>({agent:'scout',taskId:'task-1',operationId:'route-1',messages:[{role:'user',content:'Summarize public evidence'}],models:{fast:'fixture/fast',mid:'fixture/mid',top:'fixture/top'},...changes});
-const pick=()=>({ok:true,json:async()=>({tier:'fast',model:'fixture/fast',fee_usd:0.0002})});
+const catalog=[
+ {model:'fixture/fast',tier:'fast',estimatedUsd:'0.0002'},
+ {model:'fixture/mid',tier:'mid',estimatedUsd:'0.0003'},
+ {model:'fixture/top',tier:'top',estimatedUsd:'0.0005'},
+];
+const env={COFFERHOUSE_AI_MODELS:JSON.stringify(catalog),COFFERHOUSE_AI_ROUTING_ENABLED:'true',SCOUT_OPERATOR_TOKEN:'operator-fixture-token'};
+const routeInput=(changes={})=>({agent:'scout',taskId:'task-1',operationId:'route-1',taskKind:'summary',messages:[{role:'user',content:'Summarize public evidence'}],...changes});
 const response=()=>({headers:{},setHeader(k,v){this.headers[k]=v;},status(code){this.code=code;return this;},json(body){this.body=body;return this;}});
 
 test('AI caps use exact micro-USD and reject ambiguous amounts and policy bounds',()=>{
@@ -61,36 +65,52 @@ test('editing a policy preserves commitments and never resets the authorization 
 });
 test('durable CAS prevents concurrent duplicate dispatch and overspending',async()=>{
  const mem=memory(),update=createAiBudgetStore({...mem,now:()=>now});await update({agent:'scout',action:'initialize',policy:{...policy,periodUsd:'0.0002',taskUsd:'0.0002'}});await update({agent:'scout',action:'resume'});
- const results=await Promise.allSettled(['a','b'].map(operationId=>update({agent:'scout',action:'reserve',operationId,taskId:'task-1',fingerprint:stepHash('step')})));
+ const results=await Promise.allSettled(['a','b'].map(operationId=>update({agent:'scout',action:'reserve',operationId,taskId:'task-1',fingerprint:stepHash('step'),estimateUsd:'0.0002'})));
  assert.equal(results.filter(x=>x.status==='fulfilled').length,1);assert.equal(Object.keys(mem.read().operations).length,1);
  assert.ok(!JSON.stringify(mem.read()).includes('Summarize public evidence'));
 });
-test('Raeto adapter reserves first, uses a fixed bounded route and never calls the model',async()=>{
- const mem=memory(),update=createAiBudgetStore({...mem,now:()=>now});await update({agent:'scout',action:'initialize',policy});await update({agent:'scout',action:'resume'});let calls=0;
- const result=await routeWithRaeto(routeInput(),{env,updateBudget:update,fetcher:async(url,options)=>{calls++;assert.equal(mem.read().operations['route-1'].status,'RESERVED');assert.equal(url,'https://api.raeto.cc/v1/route');assert.equal(options.redirect,'error');assert.ok(options.signal);assert.equal(options.headers.Authorization,`Bearer ${env.RAETO_ROUTING_KEY}`);assert.equal(JSON.parse(options.body).agent,undefined);return pick();}});
- assert.equal(calls,1);assert.equal(result.modelCalled,false);assert.equal(result.modelCostUsd,null);assert.equal(result.routingCostUsd,'0.0002');assert.equal(mem.read().operations['route-1'].status,'SETTLED');
- await assert.rejects(()=>routeWithRaeto(routeInput(),{env,updateBudget:update,fetcher:()=>{calls++;return pick();}}));assert.equal(calls,1);
+test('CofferHouse picks the cheapest eligible model and records an estimate only',async()=>{
+ const mem=memory(),update=createAiBudgetStore({...mem,now:()=>now});
+ await update({agent:'scout',action:'initialize',policy});
+ await update({agent:'scout',action:'resume'});
+ const customEnv={...env,COFFERHOUSE_AI_MODELS:JSON.stringify([...catalog,{model:'fixture/lower-mid',tier:'mid',estimatedUsd:'0.00025'}])};
+ const decision=await routeWithCofferHouse(routeInput({taskKind:'explanation'}),{env:customEnv,updateBudget:update});
+ assert.equal(decision.model,'fixture/lower-mid');
+ assert.equal(decision.estimatedModelCostUsd,'0.00025');
+ assert.equal(decision.routingFeeUsd,'0.000000');
+ assert.equal(decision.modelCalled,false);
+ const row=mem.read().operations['route-1'];
+ assert.equal(row.status,'ESTIMATED');
+ assert.equal(row.actualUnits,null);
+ assert.equal(row.estimatedUnits,'250');
+ assert.equal(row.model,decision.model);
+ assert.ok(!JSON.stringify(mem.read()).includes('Summarize public evidence'));
+ await assert.rejects(()=>routeWithCofferHouse(routeInput(),{env,updateBudget:update}),/already reserved/);
+ await assert.rejects(()=>routeWithCofferHouse(routeInput({operationId:'route-2'}),{env,updateBudget:update}),/budget exhausted/);
+ await assert.rejects(()=>routeWithCofferHouse(routeInput({taskKind:'analysis',operationId:'route-3',taskId:'task-2'}),{env,updateBudget:update}),/budget exhausted/);
+ assert.equal(Object.keys(mem.read().operations).length,1);
 });
-test('missing activation, durable budget or valid input never reaches Raeto',async()=>{
- let calls=0;const fetcher=()=>{calls++;return pick();};
- for(const options of [{env:{}},{env:{...env,RAETO_ROUTING_ENABLED:'false'},updateBudget:async()=>{}},{env}])await assert.rejects(()=>routeWithRaeto(routeInput(),{...options,fetcher}));
- for(const input of [routeInput({url:'https://example.org'}),routeInput({floor:'low'}),routeInput({messages:[{role:'tool',content:'x'}]}),routeInput({messages:[{role:'user',content:'x'.repeat(4001)}]}),routeInput({models:{fast:'one'}})])await assert.rejects(()=>routeWithRaeto(input,{env,updateBudget:async()=>{},fetcher}));
- assert.equal(calls,0);
-});
-test('timeouts, unexpected selections, floors and unknown/oversized costs retain reservations',async()=>{
- const outcomes=[async()=>{throw Error('timeout');},async()=>({ok:false}),async()=>({ok:true,json:async()=>({tier:'fast',model:'unapproved',fee_usd:0.0002})}),async()=>({ok:true,json:async()=>({tier:'fast',model:'fixture/fast'})}),async()=>({ok:true,json:async()=>({tier:'fast',model:'fixture/fast',fee_usd:0.001})}),async()=>({ok:true,headers:{get:()=>20000}})];
- for(const fetcher of outcomes){const mem=memory(),update=createAiBudgetStore({...mem,now:()=>now});await update({agent:'scout',action:'initialize',policy});await update({agent:'scout',action:'resume'});await assert.rejects(()=>routeWithRaeto(routeInput(),{env,updateBudget:update,fetcher}));assert.equal(mem.read().operations['route-1'].status,'RESERVED');assert.equal(mem.read().operations['route-1'].actualUnits,null);}
- await assert.rejects(()=>routeWithRaeto(routeInput({floor:'top'}),{env,updateBudget:async()=>{},fetcher:async()=>pick()}));
+test('operator routing rejects invalid requests and incomplete or disabled catalogs',async()=>{
+ const updateBudget=()=>assert.fail('Invalid decision should not write to the budget');
+ for(const badEnv of [{},{...env,COFFERHOUSE_AI_ROUTING_ENABLED:'false'},{...env,COFFERHOUSE_AI_MODELS:'invalid'}]) {
+  await assert.rejects(()=>routeWithCofferHouse(routeInput(),{env:badEnv,updateBudget}));
+ }
+ for(const changes of [{models:catalog},{taskKind:'unknown'},{messages:[{role:'tool',content:'x'}]},{messages:[{role:'user',content:'x'.repeat(4001)}]}]){
+  await assert.rejects(()=>routeWithCofferHouse(routeInput(changes),{env,updateBudget}));
+ }
+ await assert.rejects(()=>routeWithCofferHouse(routeInput({taskKind:'analysis'}),{
+  env:{...env,COFFERHOUSE_AI_MODELS:JSON.stringify(catalog.slice(0,2))},updateBudget,
+ }),/No configured model/);
 });
 test('public readiness exposes configuration only and rejects operator mutation without authorization',async()=>{
  let changes=0;const handler=createAiControlsHandler({env,configured:()=>true,updateBudget:()=>{changes++;},route:()=>{changes++;}});
- const r=await handler({method:'GET',url:'/api/agent/ai-controls'},response());assert.equal(r.body.status,'OPERATOR_ONLY');assert.equal(r.body.holderPaidAccess,false);assert.equal(r.headers['Cache-Control'],'no-store');assert.ok(!JSON.stringify(r.body).includes(env.RAETO_ROUTING_KEY));
+ const r=await handler({method:'GET',url:'/api/agent/ai-controls'},response());assert.equal(r.body.status,'OPERATOR_ONLY');assert.equal(r.body.holderPaidAccess,false);assert.equal(r.headers['Cache-Control'],'no-store');assert.ok(!JSON.stringify(r.body).includes(catalog[0].model));
  for(const headers of [{},{authorization:'Bearer wrong'}])assert.equal((await handler({method:'POST',headers,body:{action:'route'}},response())).code,401);
  assert.equal(changes,0);assert.equal((await handler({method:'DELETE'},response())).code,405);assert.equal((await handler({method:'GET',url:'/api/agent/ai-controls?key=secret'},response())).code,400);
 });
 test('setup, durable-storage and explicit disabled gates are independent',async()=>{
- assert.equal(raetoConfiguration({...env,RAETO_ROUTING_KEY:'invalid key value'}).configured,false);
- for(const [e,store,status]of [[{},true,'SETUP_REQUIRED'],[{...env,RAETO_ROUTING_ENABLED:'false'},true,'DISABLED'],[env,false,'DISABLED']]){
+ assert.equal(aiRoutingConfiguration({...env,COFFERHOUSE_AI_MODELS:'invalid catalog'}).configured,false);
+ for(const [e,store,status]of [[{},true,'SETUP_REQUIRED'],[{...env,COFFERHOUSE_AI_ROUTING_ENABLED:'false'},true,'DISABLED'],[env,false,'DISABLED']]){
   const handler=createAiControlsHandler({env:e,configured:()=>store});const r=await handler({method:'GET'},response());assert.equal(r.body.status,status);assert.equal(r.body.holderPaidAccess,false);
  }
  const handler=createAiControlsHandler({env,configured:()=>false});assert.equal((await handler({method:'POST',headers:{authorization:`Bearer ${env.SCOUT_OPERATOR_TOKEN}`},body:{}},response())).code,503);
@@ -101,6 +121,9 @@ test('privileged endpoint accepts bounded policy commands but forbids settlement
  assert.equal((await call({agent:'scout',action:'initialize',policy})).code,200);
  for(const body of [{agent:'scout',action:'settle',operationId:'a',actualUsd:'0'},{agent:'scout',action:'resume',now:0},'x'.repeat(24001),'{'])assert.equal((await call(body)).code,400);
  assert.equal((await call({agent:'scout',action:'resume'})).code,200);
+ const route=await call({action:'route',...routeInput()});
+ assert.equal(route.code,200);
+ assert.equal(route.body.decision.model,'fixture/fast');
 });
 test('public catch-all route preserves rewrite metadata without adding paid operations to research tools',async()=>{
  const r=await router({method:'GET',url:'/api?endpoint=agent/ai-controls&path=agent/ai-controls',query:{endpoint:'agent/ai-controls'}},response());assert.equal(r.code,200);assert.equal(r.body.holderPaidAccess,false);
