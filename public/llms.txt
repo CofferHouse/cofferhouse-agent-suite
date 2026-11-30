@@ -5,7 +5,7 @@
 ## Integration
 
 - [Capabilities](https://cofferhouse-scout.vercel.app/api/agent/capabilities): Versioned tool catalog and local configuration readiness. READY_TO_QUERY does not verify provider availability.
-- [OpenAPI](https://cofferhouse-scout.vercel.app/api/agent/openapi): OpenAPI 3.1.1 request and response contracts for eleven public operations. HTTP integration only; no MCP server is deployed.
+- [OpenAPI](https://cofferhouse-scout.vercel.app/api/agent/openapi): OpenAPI 3.1.1 request and response contracts for twelve public operations. HTTP integration only; no MCP server is deployed.
 - [Integration guide](https://github.com/CofferHouse/cofferhouse-agent-suite/blob/main/docs/AGENT_RESEARCH_API.md): Examples, limitations, costs and status interpretation.
 
 ## Scope
@@ -32,4 +32,4 @@ POST /api/scout/solana-transaction-fees validates a sealed history receipt and r
 
 ## Local spot size model
 
-New Lighter book observations include sanitized aggregated price levels. Holder Center evaluates caller-entered spot quantities locally with explicit cost assumptions and a source receipt no older than 60 seconds at evaluation. Partial depth is not extrapolated; missing costs remain unknown. Perpetual contract units, actual lot/minimum/balance/settlement rules, provider age and future fills remain unverified. This adds a downloadable size-model artifact, not a new public HTTP operation, trading permission or profit forecast.
+New Lighter book observations include sanitized aggregated price levels. Holder Center evaluates caller-entered spot quantities locally with explicit cost assumptions and a source receipt no older than 60 seconds at evaluation. Partial depth is not extrapolated; missing costs remain unknown. Perpetual contract units, actual lot/minimum/balance/settlement rules, provider age and future fills remain unverified. POST /api/strategy/lighter-size offers the same arithmetic for HTTP agents using {sourceBook, assumptions}. All four assumptions (side, baseAmount, takerFeeBps, extraCostsQuote) are required strings; blank costs stay unknown. Requests are limited to 100,000 UTF-8 bytes and are not persisted or sent to providers. Results include a sealed source-bound model receipt; hashes do not authenticate market data. No trading permission or profit forecast is produced.

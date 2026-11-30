@@ -102,7 +102,7 @@ fees/PnL, rug protection or token safety. Source data age remains unverified.
 
 ## API, evidence and product economics
 
-The public research contract is version 1.5.0 with eleven operations. The two new
+The public research contract is version 1.6.0 with twelve operations. Public venue read
 operations are `readRobinhoodLighterMarkets` and `readGatewayMeteoraPool`.
 Capabilities distinguish local setup readiness from upstream availability;
 Gateway reports SETUP_REQUIRED when its operator configuration is absent/invalid.
@@ -166,3 +166,14 @@ Arithmetic uses BigInt at eighteen decimal places: buy notional/average and all 
 Editing any modeled input invalidates its export. Refreshing the book clears the result; changing product/market or refreshing the catalog also resets assumptions to avoid carrying a size across assets. Late source responses retain the existing generation guard. The model makes no API or LLM calls. Its sealed `cofferhouse.robinhood.lighter-size-receipt.v1` export includes the original book receipt, assumptions, evaluation date, coverage, modeled quantities and disabled execution flags. A downloaded result stays a dated model and is not a fresh quote.
 
 Tests cover depth aggregation, partial fills, buy/sell math, unknown versus explicit-zero costs, conservative rounding, negative proceeds, source/timestamp/identity consistency and tampering. Browser acceptance checks input invalidation, downloadable results, local-only evaluation, refresh invalidation, derivative exclusion and five-language desktop/mobile layout.
+
+
+## Lighter spot size HTTP research
+
+`POST /api/strategy/lighter-size` accepts `{sourceBook, assumptions}`. `sourceBook` is the full `cofferhouse.robinhood.lighter-receipt.v1` source artifact (the public book GET returns an observation; use `createPublicVenueReceipt(observation)` from `packages/evidence/index.js` to seal it). The receipt timestamp must match its observation and be no more than 60 seconds old by the server clock, with no future timestamp. Refresh stale books. Caller seals verify consistency only, never source authenticity.
+
+All four assumption fields are required strings: `side` (`buy` or `sell`), `baseAmount` (positive, up to 1e12), `takerFeeBps` (0..10000 or blank for unknown), and `extraCostsQuote` (0..1e18 or blank for unknown). Decimal strings use at most 18 fractional digits, no exponent notation or leading zeros. Example assumptions: `{"side":"buy","baseAmount":"2","takerFeeBps":"10","extraCostsQuote":"1"}`. Costs are manual assumptions, not verified venue fees. Zero costs must be entered explicitly.
+
+Success returns `{ok:true, receipt}`; `receipt.review` reports sampled coverage, notional, average, impact and nullable modeled fee/total. Partial coverage or missing costs suppresses the full total. Buys model outlay; sells model proceeds (which may be negative after costs). No full-book, fill, token-rights, provider freshness or profitability claim. Perpetuals, inconsistent/empty books, stale or altered receipts fail closed. HTTP 400 is an invalid input; 405 is an unsupported method.
+
+Requests accept JSON only (100,000 UTF-8 bytes maximum; receipt also limited to 80,000 characters). Unknown root/assumption fields, caller clock overrides, query parameters, prototype keys and excessively nested evidence are rejected. The response is `no-store`. This endpoint makes no provider calls and does not persist the request or execute orders. Holder Center continues to run the same arithmetic locally; sending the source evidence to CofferHouse is only needed for HTTP integration.

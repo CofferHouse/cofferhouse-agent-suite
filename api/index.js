@@ -1,3 +1,4 @@
+import lighterSizeHandler from "../server/strategy/lighter-size.js";
 import lighterRobinhoodHandler from "../server/scout/lighter-robinhood.js";
 import gatewayMeteoraHandler from "../server/scout/gateway-meteora.js";
 import solanaFeeHandler from "../server/scout/solana-transaction-fees.js";
@@ -39,6 +40,7 @@ import gatewayHandler from "../server/app-kits/gateway.js";
 import vaultExposureHandler from "../server/app-kits/vault-exposure.js";
 
 const routes = new Map([
+  ["/api/strategy/lighter-size", lighterSizeHandler],
   ["/api/scout/lighter-robinhood", lighterRobinhoodHandler],
   ["/api/scout/gateway-meteora", gatewayMeteoraHandler],
   ["/api/scout/solana-transaction-fees", solanaFeeHandler],
