@@ -12,7 +12,7 @@ function boundedTree(value) {
   const seen = new WeakSet();
   let nodes = 0;
   function walk(item, depth = 0) {
-    if (++nodes > 2000 || depth > 16) throw Error();
+    if (++nodes > 2000 || depth > 8) throw Error();
     if (item === null || typeof item === 'boolean') return;
     if (typeof item === 'string') { if (item.length > 80_000) throw Error(); return; }
     if (typeof item === 'number' && Number.isFinite(item)) return;

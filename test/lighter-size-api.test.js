@@ -53,7 +53,7 @@ test('strict request keys, types, quantities and caller clock overrides fail clo
 });
 test('untrusted tree shapes, cycles, forbidden prototype keys and deep evidence reject before hashing',async()=>{
   const cycle=payload();cycle.sourceBook.bad=cycle;
-  let deep={};for(let i=0;i<20;i++)deep={next:deep};const p=payload();p.sourceBook.extra=deep;
+  let deep={};for(let i=0;i<9;i++)deep={next:deep};const p=payload();p.sourceBook.extra=deep;
   const proto=JSON.parse(JSON.stringify(payload()).replace('"sourceBook":{','"sourceBook":{"__proto__":{},'));
   const custom=payload();custom.sourceBook=new Date();
   const getter=payload();Object.defineProperty(getter.sourceBook,'bad',{enumerable:true,get(){throw Error('Should never run getter');}});
