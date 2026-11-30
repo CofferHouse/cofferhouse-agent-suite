@@ -493,3 +493,10 @@ html:is([lang='zh-CN'],[lang='ja'],[lang='hi']) :is(h1,h2,h3,h4,.holder-language
 .public-venue-research :is(p,dd,code) { overflow-wrap: anywhere; }
 .public-venue-research dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,200px),1fr)); gap: 12px; }
 .public-venue-research dd { margin: 5px 0 0; }
+
+.ai-controls { margin: 24px 0; overflow-wrap: anywhere; }
+.ai-controls select,.ai-controls input { max-width: 100%; min-width: 0; }
+.ai-budget-summary { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,220px),1fr)); gap: 4px 18px; }
+.ai-controls output { display:block; margin:12px 0; }
+.ai-controls details { margin:16px 0; }
+.ai-records { max-height:240px; overflow:auto; }

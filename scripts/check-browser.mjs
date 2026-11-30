@@ -103,7 +103,10 @@ try {
       const url = new URL(route.request().url());
       let status = 200;
       let body;
-      if (url.pathname === "/api/scout/lighter-robinhood") {
+      if (url.pathname === "/api/agent/ai-controls") {
+        assert.equal(route.request().method(),"GET");
+        body={ok:true,schema:'cofferhouse.ai.controls-readiness.v1',status:'SETUP_REQUIRED',configured:false,durableBudget:false,operatorRoutingEnabled:false,holderPaidAccess:false};
+      } else if (url.pathname === "/api/scout/lighter-robinhood") {
         publicVenueReads++;
         assert.equal(route.request().method(),"GET");
         if(url.searchParams.has('marketId')&&holdVenueBook){venueBookStarted();await holdVenueBook;}
@@ -183,6 +186,44 @@ try {
     page.setDefaultTimeout(10_000);
     await page.goto(server.resolvedUrls.local[0]);
     await page.locator(".gateway-refresh").waitFor();
+    const ai=page.locator('.ai-controls');
+    await ai.locator('.ai-check').click();
+    await ai.getByText('RAETO SETUP REQUIRED',{exact:true}).waitFor();
+    await ai.locator('[name="periodUsd"]').fill('0.001');
+    await ai.locator('[name="taskUsd"]').fill('0.0004');
+    await ai.locator('[name="repeatLimit"]').fill('2');
+    await ai.locator('.ai-policy button').click();
+    await ai.getByText('PAUSED',{exact:true}).waitFor();
+    await ai.locator('.ai-step button').click();
+    await ai.getByText('Request blocked. Check limits, pause state, repeated steps and expiry.',{exact:true}).waitFor();
+    await ai.locator('.ai-pause').click();
+    await ai.locator('.ai-step button').click();
+    await ai.locator('.ai-step button').click();
+    assert.match(await ai.locator('.ai-budget-summary').innerText(),/0\.000400/);
+    await ai.locator('[name="taskId"]').fill('second-task');
+    assert.equal(await ai.locator('.ai-download').count(),0);
+    await ai.locator('.ai-step button').click();
+    await ai.getByText('Request blocked. Check limits, pause state, repeated steps and expiry.',{exact:true}).waitFor();
+    await ai.locator('[name="step"]').fill('Compare public evidence');
+    await ai.locator('.ai-step button').click();
+    assert.match(await ai.locator('.ai-budget-summary').innerText(),/0\.000600/);
+    const aiDownload=page.waitForEvent('download');await ai.locator('.ai-download').click();
+    const aiReceipt=JSON.parse(await readFile(await(await aiDownload).path(),'utf8'));
+    assert.equal(verifyReceiptDocument(aiReceipt).valid,true);
+    assert.equal(aiReceipt.mode,'LOCAL_REHEARSAL');assert.equal(aiReceipt.actualSpendUsd,null);
+    assert.equal(aiReceipt.providerCalled,false);assert.equal(aiReceipt.modeledTotals.spentUsd,'0.000600');
+    await ai.locator('.ai-agent').selectOption('guardian');
+    await ai.getByText('NO POLICY',{exact:true}).waitFor();
+    assert.equal(await ai.locator('.ai-download').count(),0);
+    await ai.locator('.ai-agent').selectOption('scout');
+    assert.match(await ai.locator('.ai-budget-summary').innerText(),/0\.000600/);
+    await ai.locator('.ai-pause').click();
+    await ai.getByText('PAUSED',{exact:true}).waitFor();
+    await ai.locator('.ai-step button').click();
+    assert.equal(await ai.locator('.ai-download').count(),0);
+    await page.evaluate(account=>window.__qaChangeAccount(account),`0x${'7'.repeat(40)}`);
+    await page.locator('.ai-controls').getByText('NO POLICY',{exact:true}).waitFor();
+    await page.evaluate(account=>window.__qaChangeAccount(account),account);
     const venueResearch=page.locator('.public-venue-research');
     await venueResearch.locator('.venue-catalog-form button').click();
     await venueResearch.locator('.venue-catalog-download').waitFor();
@@ -225,6 +266,8 @@ try {
       await page.locator('#holder-language').selectOption(language);
       await page.waitForFunction(locale=>document.documentElement.lang===locale,locale);
       assert.notEqual(await sizePanel.locator('h4').innerText(),'Review a hypothetical spot size');
+      assert.notEqual(await page.locator('.ai-controls h3').innerText(),'Agent budgets and task controls');
+      assert.notEqual(await page.locator('.ai-policy button').innerText(),'SAVE REHEARSAL LIMITS');
       assert.notEqual(await sizePanel.locator('.lighter-size-download').innerText(),'DOWNLOAD SIZE MODEL');
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false);
     }

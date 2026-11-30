@@ -1,5 +1,6 @@
 import { verifySealedDocument } from "./integrity.js";
 export const receiptSchemas = Object.freeze([
+  "cofferhouse.ai.controls-rehearsal-receipt.v1",
   "cofferhouse.robinhood.lighter-size-receipt.v1",
   "cofferhouse.robinhood.lighter-receipt.v1",
   "cofferhouse.solana.gateway-pool-receipt.v1",
