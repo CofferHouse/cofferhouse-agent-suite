@@ -1,3 +1,4 @@
+import { arcPortfolioHtml, mountArcPortfolio } from "../../../packages/agent-modules/arc-portfolio-view.js";
 import { createAiControlsState, resetAiControls, aiControlsHtml, mountAiControls } from "../../../packages/agent-modules/ai-controls-view.js";
 import { createPublicVenueState, publicVenueHtml, mountPublicVenue } from "../../../packages/agent-modules/public-venue-view.js";
 import { createGuardianEarnState, syncGuardianEarn, guardianEarnHtml, mountGuardianEarn } from "../../../packages/agent-modules/guardian-earn-view.js";
@@ -93,6 +94,7 @@ let coinbaseState = { mode: 'idle', product: 'BTC-USD', observation: null, previ
 let solanaDiscoveryState = { mode: "idle", status: null, tokens: [] };
 const publicVenueState = createPublicVenueState();
 const aiControlsState = createAiControlsState();
+const arcPortfolioState = { generation: 0 };
 let meteoraState = { mode: "idle", ...defaultLiquidityFilters, observation: null };
 let meteoraHistoryState = { mode: "idle", history: null, costs: [], cashflows: null };
 let meteoraHistoryRequest = 0;
@@ -333,6 +335,7 @@ function render() {
           </article>
         </div>
         <section class="holder-tools" aria-labelledby="holder-tools-title"><div class="holder-tools-head"><div><p class="eyebrow">YOUR HOUSE TOOLS</p><h2 id="holder-tools-title">Services by level.</h2></div><p>Research previews may open now. Financial services remain locked until their contracts, controls and eligibility checks are live.</p></div><div class="holder-tool-grid">${holderEntitlements.map((service) => `<article class="${service.unlocked ? "unlocked" : "locked"}"><span>${h(service.status.toUpperCase())} · ${h(holderLevels.find((level) => level.id === service.level)?.label ?? service.level)}</span><h3>${h(service.label)}</h3><p>${h(service.description)}</p>${service.view && service.unlocked ? `<button class="holder-open-tool" data-view="${h(service.view)}" type="button">OPEN ${h(service.label.toUpperCase())} →</button>` : `<button type="button" disabled>${service.unlocked ? "ROADMAP" : `UNLOCKS AT ${h(service.level.toUpperCase())}`}</button>`}</article>`).join("")}</div></section>
+        ${arcPortfolioHtml(arcPortfolioState, holderIdentity.address)}
         ${gatewayHtml(gatewayState, holderIdentity.address)}
         ${scoutDiscoveryHtml(scoutDiscoveryState)}
         ${solanaDiscoveryHtml(solanaDiscoveryState)}
@@ -825,6 +828,7 @@ function render() {
   mountBotLab();
   mountIdleCapital(app, idleCapitalState, { download: downloadScoutReceipt, getEarnData: () => earnKitState.mode === 'ready' ? earnKitState.data : null, refreshEarn: loadEarnKitVaults, openGuardian: () => openSuiteView("guardian") });
   mountPublicVenue(app, publicVenueState, { download: downloadScoutReceipt });
+  mountArcPortfolio(app, arcPortfolioState, { address: holderIdentity.address, render });
   mountAiControls(app, aiControlsState, { download: downloadScoutReceipt });
   mountGuardianEarn(app, guardianEarnState, idleCapitalState.saved.sourceReview, { download: downloadScoutReceipt, openStrategy: () => openSuiteView("strategy") });
   document.querySelectorAll(".suite-view").forEach((view) => {
@@ -840,6 +844,7 @@ function render() {
     try {
       holderIdentity = await readHolderIdentity(window.ethereum);
       resetAiControls(aiControlsState);
+      Object.assign(arcPortfolioState, { generation: arcPortfolioState.generation + 1, address: null, observation: null, status: null });
       stopWalletSessionWatch();
       if (holderIdentity.address) {
         // Reload discards in-flight requests and wallet-scoped UI credentials.
@@ -1776,6 +1781,7 @@ for (const event of ["accountsChanged", "chainChanged", "disconnect"]) {
   window.ethereum?.on?.(event, () => {
     gatewayGeneration += 1;
     resetAiControls(aiControlsState);
+    Object.assign(arcPortfolioState, { generation: arcPortfolioState.generation + 1, address: null, observation: null, status: null });
     gatewayState = { mode: "idle", observation: null };
     render();
   });
