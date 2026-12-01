@@ -33,3 +33,7 @@ POST /api/scout/solana-transaction-fees validates a sealed history receipt and r
 ## Local spot size model
 
 New Lighter book observations include sanitized aggregated price levels. Holder Center evaluates caller-entered spot quantities locally with explicit cost assumptions and a source receipt no older than 60 seconds at evaluation. Partial depth is not extrapolated; missing costs remain unknown. Perpetual contract units, actual lot/minimum/balance/settlement rules, provider age and future fills remain unverified. POST /api/strategy/lighter-size offers the same arithmetic for HTTP agents using {sourceBook, assumptions}. All four assumptions (side, baseAmount, takerFeeBps, extraCostsQuote) are required strings; blank costs stay unknown. Requests are limited to 100,000 UTF-8 bytes and are not persisted or sent to providers. Results include a sealed source-bound model receipt; hashes do not authenticate market data. No trading permission or profit forecast is produced.
+
+## AI operating-cost controls
+
+Holder Center rehearses CofferHouse model selection and estimated AI budgets for Scout, Guardian, Strategy and Liquidity. It exposes caps, pause, repeated-step controls and downloadable estimate history. The server selector uses an operator-configured model catalog and durable estimate budgets. GET /api/agent/ai-controls reports readiness. POST requires operator authorization and is excluded from the public research API. The selector creates no model calls or charges. See docs/AI_AGENT_CONTROLS.md and docs/ROADMAP.md.

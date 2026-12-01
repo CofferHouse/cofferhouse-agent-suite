@@ -103,3 +103,22 @@ a server-side Jupiter key to return live observations.
 
 Next: reusable risk preferences, per-network source validation for watches, and
 independent verification of any future Robinhood Chain DEX pool adapter.
+
+## Current delivery order — 2026-11-30
+
+Keep product controls aligned with implementation; preview controls do not grant paid access or prove membership. The Holder Center links this roadmap and shows the local AI control scope.
+
+| Area | Implemented now | Remaining activation/integration |
+| --- | --- | --- |
+| Multichain research | Bounded Arc, Solana, Base, Ethereum and Robinhood observations; evidence; explicit unknowns | Provider configuration, per-network validation and reusable risk preferences |
+| Liquidity/strategy | Meteora history/cashflow references, paper scenarios; Robinhood spot size model and HTTP research API | Cost reconciliation, reliable position monitoring and quality benchmarks; no profit guarantee |
+| Guardian | Earn attention/history and existing monitoring controls | Production alert/identity configuration and explicit holder subscriptions |
+| Holder experience | Five languages, local research controls, AI budget rehearsals and source-bound artifacts | Verified ownership/entitlements, server-enforced holder spending and account isolation |
+| AI operating costs | CofferHouse model selector, shared budget engine, durable operator estimates and explicit setup status | Verified holder authorization, renewal/reconciliation and metered direct inference |
+| Public venue infrastructure | Lighter spot/perpetual market reads and a separate spot-only size model | Operator-hosted Hummingbot Gateway read proxy for Meteora |
+| Distribution/B2A | Public read-only API with twelve research operations | Validate paid-report demand, terms and pricing before paid distribution |
+| Financial execution | Bounded previews and existing permission gates | Independent reviews, explicit scopes/allowlists and verified user approval before live actions |
+
+Do not fund AI by automatically placing holder capital in vaults or borrowing against tokenized stocks. Do not mix AI credit costs with investment capital, NFT rewards, gas or actual portfolio return. NFT/ascension/rewards work remains a separate milestone rather than a dependency of public research.
+
+Detailed delivered behavior, operator configuration and remaining gates: [AI controls](AI_AGENT_CONTROLS.md). References evaluated earlier (quant research engines, data adapters, agent payments and distribution tools) remain candidates subject to data rights, licensing, measured benefit and integration readiness; they are not all installed or live.

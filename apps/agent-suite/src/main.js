@@ -1,3 +1,4 @@
+import { createAiControlsState, resetAiControls, aiControlsHtml, mountAiControls } from "../../../packages/agent-modules/ai-controls-view.js";
 import { createPublicVenueState, publicVenueHtml, mountPublicVenue } from "../../../packages/agent-modules/public-venue-view.js";
 import { createGuardianEarnState, syncGuardianEarn, guardianEarnHtml, mountGuardianEarn } from "../../../packages/agent-modules/guardian-earn-view.js";
 import { createIdleCapitalState, idleCapitalHtml, mountIdleCapital, reconcileIdleCapitalSource } from "../../../packages/agent-modules/idle-capital-view.js";
@@ -91,6 +92,7 @@ let stopWalletSessionWatch = () => {};
 let coinbaseState = { mode: 'idle', product: 'BTC-USD', observation: null, preview: null };
 let solanaDiscoveryState = { mode: "idle", status: null, tokens: [] };
 const publicVenueState = createPublicVenueState();
+const aiControlsState = createAiControlsState();
 let meteoraState = { mode: "idle", ...defaultLiquidityFilters, observation: null };
 let meteoraHistoryState = { mode: "idle", history: null, costs: [], cashflows: null };
 let meteoraHistoryRequest = 0;
@@ -336,6 +338,7 @@ function render() {
         ${solanaDiscoveryHtml(solanaDiscoveryState)}
         ${meteoraHtml(meteoraState)}
         ${publicVenueHtml(publicVenueState)}
+        ${aiControlsHtml(aiControlsState)}
         ${meteoraPositionHtml(meteoraPositionState)}
         ${meteoraComparisonHtml(meteoraBaselineState, meteoraPositionState.result?.observation)}
         ${meteoraHistoryHtml(meteoraHistoryState, meteoraPositionState.result?.observation)}
@@ -822,6 +825,7 @@ function render() {
   mountBotLab();
   mountIdleCapital(app, idleCapitalState, { download: downloadScoutReceipt, getEarnData: () => earnKitState.mode === 'ready' ? earnKitState.data : null, refreshEarn: loadEarnKitVaults, openGuardian: () => openSuiteView("guardian") });
   mountPublicVenue(app, publicVenueState, { download: downloadScoutReceipt });
+  mountAiControls(app, aiControlsState, { download: downloadScoutReceipt });
   mountGuardianEarn(app, guardianEarnState, idleCapitalState.saved.sourceReview, { download: downloadScoutReceipt, openStrategy: () => openSuiteView("strategy") });
   document.querySelectorAll(".suite-view").forEach((view) => {
     const isActive = view.classList.contains("is-active");
@@ -835,6 +839,7 @@ function render() {
     render();
     try {
       holderIdentity = await readHolderIdentity(window.ethereum);
+      resetAiControls(aiControlsState);
       stopWalletSessionWatch();
       if (holderIdentity.address) {
         // Reload discards in-flight requests and wallet-scoped UI credentials.
@@ -1770,6 +1775,7 @@ document.addEventListener("visibilitychange", () => {
 for (const event of ["accountsChanged", "chainChanged", "disconnect"]) {
   window.ethereum?.on?.(event, () => {
     gatewayGeneration += 1;
+    resetAiControls(aiControlsState);
     gatewayState = { mode: "idle", observation: null };
     render();
   });
