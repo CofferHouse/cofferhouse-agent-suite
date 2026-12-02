@@ -500,3 +500,7 @@ html:is([lang='zh-CN'],[lang='ja'],[lang='hi']) :is(h1,h2,h3,h4,.holder-language
 .ai-controls output { display:block; margin:12px 0; }
 .ai-controls details { margin:16px 0; }
 .ai-records { max-height:240px; overflow:auto; }
+
+.arc-position-evidence {
+  overflow-wrap: anywhere;
+}

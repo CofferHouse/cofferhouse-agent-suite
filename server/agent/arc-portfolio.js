@@ -36,8 +36,16 @@ function normalizePosition(row) {
   if (!symbol && !name) return null;
   const protocol = text(a.application_metadata?.name);
   const quantity = a.quantity?.numeric;
+  const marketId = typeof a.market_id === 'string' && /^0x[a-f0-9]{64}$/i.test(a.market_id)
+    ? a.market_id.toLowerCase() : null;
+  const updatedAt = typeof a.updated_at === 'string' && a.updated_at.length <= 40
+    ? Date.parse(a.updated_at) : NaN;
+  const sourceBlock = a.updated_at_block;
+
   return {
-    symbol, name, type, protocol,
+    symbol, name, type, protocol, marketId,
+    sourceUpdatedAt: Number.isFinite(updatedAt) ? new Date(updatedAt).toISOString() : null,
+    sourceBlock: Number.isSafeInteger(sourceBlock) && sourceBlock > 0 ? sourceBlock : null,
     quantity: typeof quantity === 'string' && /^-?\d{1,80}(\.\d{1,80})?$/.test(quantity) ? quantity : null,
     valueUsd: Number.isFinite(a.value) ? a.value : null,
   };

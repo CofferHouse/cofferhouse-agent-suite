@@ -19,7 +19,7 @@ const call = (options, query = url) => createArcPortfolioHandler({
 test('Arc portfolio keeps indexed positions separate and never follows upstream pagination', async () => {
   const position = (type, chain = 'arc') => ({
     type: 'positions',
-    attributes: { position_type: type, fungible_info: { symbol: 'USDC' }, quantity: { numeric: '1.23' }, value: null },
+    attributes: { position_type: type, fungible_info: { symbol: 'USDC' }, quantity: { numeric: '1.23' }, value: null, market_id: '0x' + 'c'.repeat(64), updated_at_block: 34286271, updated_at: '2026-12-02T15:30:00Z' },
     relationships: { chain: { data: { id: chain } } },
   });
   let calls = 0;
@@ -42,6 +42,9 @@ test('Arc portfolio keeps indexed positions separate and never follows upstream 
   const html = arcPortfolioHtml({ address, observation: result.body }, address);
   assert.match(html, /Wallet balances/);
   assert.match(html, /DeFi debt/);
+  assert.match(html, /Position source/);
+  assert.match(html, /34286271/);
+  assert.equal(result.body.positions[1].sourceUpdatedAt, '2026-12-02T15:30:00.000Z');
   assert.doesNotMatch(arcPortfolioHtml({ address, observation: result.body }, '0x' + 'b'.repeat(40)), /DeFi debt/);
   assert.equal(translateHolderText('My Arc portfolio', 'es'), 'Mi cartera en Arc');
 });

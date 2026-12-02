@@ -24,7 +24,14 @@ function positionRows(observation) {
         style: 'currency', currency: 'USD', currencyDisplay: 'code',
       }).format(row.valueUsd) : '—';
       const fields = [row.symbol ?? row.name, row.protocol, row.type, row.quantity, usd].filter(Boolean);
-      return `<li data-no-translate>${fields.map(value => escapeHtml(String(value))).join(' · ')}</li>`;
+      const evidence = [
+        ['Market ID', row.marketId],
+        ['Source block', row.sourceBlock],
+        ['Source updated at', row.sourceUpdatedAt],
+      ].filter(([, value]) => value != null);
+      return `<li><span data-no-translate>${fields.map(value => escapeHtml(String(value))).join(' · ')}</span>
+      ${evidence.length ? `<details><summary>Position source</summary><dl>${evidence.map(([label, value]) =>
+        `<dt>${label}</dt><dd><code class="arc-position-evidence">${escapeHtml(String(value))}</code></dd>`).join('')}</dl></details>` : ''}</li>`;
     }).join('')}</ul>`;
   }).join('');
 }

@@ -13,4 +13,8 @@ export const arcPortfolioTranslations = [
   ['Other Arc positions', '其他 Arc 仓位', 'その他のArcポジション', 'Arc की अन्य पोज़िशन', 'Otras posiciones en Arc'],
   ['No Arc positions returned by Zerion.', 'Zerion 未返回 Arc 仓位。', 'ZerionからArcポジションが返されませんでした。', 'Zerion ने Arc की कोई पोज़िशन नहीं लौटाई।', 'Zerion no devolvió posiciones en Arc.'],
   ['Partial results from the first page.', '当前为首页的部分结果。', '最初のページの一部を表示しています。', 'पहले पेज के आंशिक नतीजे।', 'Resultados parciales de la primera página.'],
+  ['Position source', '仓位来源', 'ポジションの出典', 'पोज़िशन स्रोत', 'Fuente de la posición'],
+  ['Market ID', '市场 ID', '市場ID', 'बाज़ार ID', 'Identificador del mercado'],
+  ['Source block', '来源区块', '取得元のブロック', 'स्रोत ब्लॉक', 'Bloque de origen'],
+  ['Source updated at', '来源更新时间', '取得元の更新時刻', 'स्रोत अपडेट का समय', 'Última actualización de la fuente'],
 ];
