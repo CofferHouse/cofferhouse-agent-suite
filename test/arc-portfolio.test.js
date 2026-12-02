@@ -54,3 +54,14 @@ test('Arc portfolio distinguishes disabled, quota, indexing and unavailable data
   assert.equal((await call({ fetcher: async () => new Response(null, { status: 202 }) })).body.status, 'INDEXING');
   assert.equal((await call({ fetcher: async () => Response.json({ data: [{}] }) })).body.status, 'UNAVAILABLE');
 });
+
+test('only Preview identifies the failure stage without leaking error details', async () => {
+  const preview = { ...env, VERCEL_ENV: 'preview' };
+  const storeError = { reserve: async () => { throw Error('private quota detail'); } };
+  assert.deepEqual((await call({ ...storeError, env: preview })).body.diagnostic, { stage: 'QUOTA_STORE' });
+  assert.equal((await call(storeError)).body.diagnostic, undefined);
+  const denied = await call({ env: preview, fetcher: async () => new Response('private provider detail', { status: 401 }) });
+  assert.deepEqual(denied.body, {
+    status: 'UNAVAILABLE', source: 'Zerion', diagnostic: { stage: 'PROVIDER_REQUEST', upstreamStatus: 401 },
+  });
+});

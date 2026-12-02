@@ -57,19 +57,25 @@ export function createArcPortfolioHandler({
     if (!Number.isInteger(limit) || limit < 1 || limit > 1500 || env.ZERION_ARC_PORTFOLIO_ENABLED !== 'true' || !env.ZERION_API_KEY || !configured()) {
       return send(503, 'SETUP_REQUIRED');
     }
+    let stage = 'QUOTA_STORE';
+    let upstreamStatus;
     try {
       if (!await reserve(now(), limit)) return send(429, 'RATE_LIMITED');
       const url = new URL(`https://api.zerion.io/v1/wallets/${address.toLowerCase()}/positions/`);
       url.searchParams.set('filter[chain_ids]', 'arc');
       url.searchParams.set('filter[positions]', 'no_filter');
       url.searchParams.set('currency', 'usd');
+      stage = 'PROVIDER_REQUEST';
       const upstream = await fetcher(url, {
         redirect: 'error',
         signal: AbortSignal.timeout(8000),
         headers: { accept: 'application/json', authorization: `Basic ${Buffer.from(env.ZERION_API_KEY + ':').toString('base64')}` },
       });
+      upstreamStatus = upstream.status;
       if (upstream.status === 202) return send(202, 'INDEXING');
       if (upstream.status === 429) return send(429, 'RATE_LIMITED');
+      if (!upstream.ok) throw Error('Provider rejected request');
+      stage = 'PROVIDER_RESPONSE';
       const payload = await readBoundedPublicJson(upstream, 524288);
       if (!Array.isArray(payload?.data)) throw Error('Invalid position response');
       const positions = payload.data.map(normalizePosition).filter(Boolean);
@@ -83,7 +89,14 @@ export function createArcPortfolioHandler({
           positions.length !== payload.data.filter(row => !isTrash(row)).length,
         positions: positions.slice(0, 50),
       });
-    } catch { return send(502, 'UNAVAILABLE'); }
+    } catch {
+      const diagnostic = { stage };
+      if (Number.isInteger(upstreamStatus) && upstreamStatus >= 400 && upstreamStatus <= 599) {
+        diagnostic.upstreamStatus = upstreamStatus;
+      }
+      // Expose only fixed categories in preview. Never include exceptions or request data.
+      return send(502, 'UNAVAILABLE', env.VERCEL_ENV === 'preview' ? { diagnostic } : {});
+    }
   };
 }
 
