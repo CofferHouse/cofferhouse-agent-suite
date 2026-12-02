@@ -6,15 +6,18 @@ const quotaKey = 'cofferhouse:zerion:portfolio-quota:v1';
 const addressPattern = /^0x[a-f0-9]{40}$/i;
 const text = value => typeof value === 'string' && value.trim() ? value.trim().slice(0, 100) : null;
 
-async function reserveLookup(now, limit) {
+async function reserveLookup(now, limit, onStep) {
   // Keep this preview below both published free-tier limits, across instances.
+  onStep('PACE');
   if (!await setJsonIfAbsent(quotaKey + ':pace', 'reserved', 1)) return false;
   for (let attempt = 0; attempt < 4; attempt++) {
+    onStep('READ');
     const previous = await getJson(quotaKey);
     const withinLastDay = Number.isFinite(previous?.startedAt) && now - previous.startedAt < 86_400_000;
     const count = withinLastDay ? previous.count : 0;
     if (!Number.isSafeInteger(count) || count < 0 || count >= limit) return false;
     const next = { startedAt: withinLastDay ? previous.startedAt : now, count: count + 1 };
+    onStep('WRITE');
     if (await compareAndSetJson(quotaKey, previous, next)) return true;
   }
   return false;
@@ -59,8 +62,9 @@ export function createArcPortfolioHandler({
     }
     let stage = 'QUOTA_STORE';
     let upstreamStatus;
+    let quotaStep;
     try {
-      if (!await reserve(now(), limit)) return send(429, 'RATE_LIMITED');
+      if (!await reserve(now(), limit, step => { quotaStep = step; })) return send(429, 'RATE_LIMITED');
       const url = new URL(`https://api.zerion.io/v1/wallets/${address.toLowerCase()}/positions/`);
       url.searchParams.set('filter[chain_ids]', 'arc');
       url.searchParams.set('filter[positions]', 'no_filter');
@@ -89,8 +93,13 @@ export function createArcPortfolioHandler({
           positions.length !== payload.data.filter(row => !isTrash(row)).length,
         positions: positions.slice(0, 50),
       });
-    } catch {
+    } catch (error) {
       const diagnostic = { stage };
+      if (stage === 'QUOTA_STORE' && quotaStep) {
+        diagnostic.quotaStep = quotaStep;
+        const match = /^Durable store request failed \(([45]\d{2})\)\.$/.exec(error?.message ?? '');
+        if (match) diagnostic.storeStatus = Number(match[1]);
+      }
       if (Number.isInteger(upstreamStatus) && upstreamStatus >= 400 && upstreamStatus <= 599) {
         diagnostic.upstreamStatus = upstreamStatus;
       }
