@@ -1,3 +1,4 @@
+import arcPortfolioHandler from "../server/agent/arc-portfolio.js";
 import aiControlsHandler from "../server/agent/ai-controls.js";
 import lighterSizeHandler from "../server/strategy/lighter-size.js";
 import lighterRobinhoodHandler from "../server/scout/lighter-robinhood.js";
@@ -42,6 +43,7 @@ import vaultExposureHandler from "../server/app-kits/vault-exposure.js";
 
 const routes = new Map([
   ["/api/agent/ai-controls", aiControlsHandler],
+  ["/api/agent/arc-portfolio", arcPortfolioHandler],
   ["/api/strategy/lighter-size", lighterSizeHandler],
   ["/api/scout/lighter-robinhood", lighterRobinhoodHandler],
   ["/api/scout/gateway-meteora", gatewayMeteoraHandler],

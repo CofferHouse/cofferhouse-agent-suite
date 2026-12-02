@@ -122,3 +122,13 @@ Keep product controls aligned with implementation; preview controls do not grant
 Do not fund AI by automatically placing holder capital in vaults or borrowing against tokenized stocks. Do not mix AI credit costs with investment capital, NFT rewards, gas or actual portfolio return. NFT/ascension/rewards work remains a separate milestone rather than a dependency of public research.
 
 Detailed delivered behavior, operator configuration and remaining gates: [AI controls](AI_AGENT_CONTROLS.md). References evaluated earlier (quant research engines, data adapters, agent payments and distribution tools) remain candidates subject to data rights, licensing, measured benefit and integration readiness; they are not all installed or live.
+
+## Current delivery checkpoints
+
+| Track | Verified progress | Next check |
+| --- | --- | --- |
+| Holder Center and Scout | Native model selection and simulated AI budgets landed in #54. Arc wallet balances and a Morpho deposit worked in the #55 Preview. | Reconcile the sampled Morpho debt by market and source block. Verify the wallet connection and House navigation before live rollout. |
+| Agent tool evaluation | #56 adds a local paired benchmark for Scout with and without an extra data tool. | Run a real benchmark using independently verified positions. Meter costs before evaluating paid tool access. |
+| Memberships and rewards | The contracts repo tracks the existing collection and the rewards rehearsal. | Verify membership and levels directly onchain in Holder Center. Reconcile the recorded rewards claim before activation. |
+| Guardian and network coverage | Circle Gateway retains a distinct view. Scout has read-only market tools. | Validate Telegram delivery and Meteora data in their own release tracks. Extend coverage only after each network's source checks pass. |
+| The Big Coffer | Treasury prototype and partial exit rehearsals are tracked in the vault repository. | Verify full exits and Arc integration before independent review and any allocation. |

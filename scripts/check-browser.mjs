@@ -98,12 +98,21 @@ try {
     let failMeteoraHistory = false;
     let failNetworkFees = false;
     let holdGateway = null;
+    let portfolioReads = 0;
     let gatewayStarted = () => {};
     await context.route("**/api/**", async route => {
       const url = new URL(route.request().url());
       let status = 200;
       let body;
-      if (url.pathname === "/api/agent/ai-controls") {
+      if (url.pathname === "/api/agent/arc-portfolio") {
+        portfolioReads++;
+        assert.equal(route.request().method(), "GET");
+        assert.equal(url.searchParams.get("address"), account);
+        body = { status: "OBSERVED", address: account, checkedAt: recordedAt, partial: true, positions: [
+          { symbol: "USDC", type: "wallet", quantity: "7.25", valueUsd: 7.25 },
+          { symbol: "USDC", type: "loan", protocol: "Morpho", quantity: "1.25", valueUsd: 1.25 },
+        ] };
+      } else if (url.pathname === "/api/agent/ai-controls") {
         assert.equal(route.request().method(),"GET");
         body={ok:true,schema:'cofferhouse.ai.controls-readiness.v1',status:'SETUP_REQUIRED',configured:false,durableBudget:false,operatorRoutingEnabled:false,holderPaidAccess:false};
       } else if (url.pathname === "/api/scout/lighter-robinhood") {
@@ -500,10 +509,18 @@ try {
     await page.locator(".gateway-download").waitFor();
     assert.equal(await page.locator(".gateway-assets article").count(), 3);
     assert.match(await page.locator(".gateway-assets").innerText(), /Balance not requested/);
+    const portfolio = page.locator('[aria-labelledby="arc-portfolio-title"]');
+    assert.equal(await portfolio.locator(".arc-portfolio-refresh").isDisabled(), true);
     await page.locator(".holder-connect-wallet").click();
     await page.waitForFunction(() => !document.querySelector(".gateway-balances").disabled);
+    assert.equal(portfolioReads, 0);
+    await portfolio.locator(".arc-portfolio-refresh").click();
+    await portfolio.getByText("DeFi debt", { exact: true }).waitFor();
+    assert.equal(portfolioReads, 1);
+    assert.match(await portfolio.innerText(), /Morpho/);
+    assert.match(await portfolio.innerText(), /Partial results from the first page/);
     await page.locator(".gateway-balances").click();
-    await page.waitForFunction(() => document.querySelector(".gateway-panel")?.textContent.includes("2.000000 USDC"));
+    await page.waitForFunction(() => document.querySelector('[aria-labelledby="gateway-title"]')?.textContent.includes("2.000000 USDC"));
     assert.match(await page.locator(".gateway-assets").innerText(), /0\.00000002 cirBTC/);
     const gatewayDownload = page.waitForEvent("download");
     await page.locator(".gateway-download").click();
@@ -518,7 +535,7 @@ try {
     }
     failGateway = true;
     await page.locator(".gateway-refresh").click();
-    await page.waitForFunction(() => document.querySelector(".gateway-panel")?.textContent.includes("Gateway is unavailable"));
+    await page.waitForFunction(() => document.querySelector('[aria-labelledby="gateway-title"]')?.textContent.includes("Gateway is unavailable"));
     assert.equal(await page.locator(".gateway-download").count(), 0);
     failGateway = false;
     await page.locator(".gateway-balances").click();
