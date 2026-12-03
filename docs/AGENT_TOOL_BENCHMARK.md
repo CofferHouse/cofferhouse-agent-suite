@@ -23,3 +23,16 @@ Record one JSON entry per matched attempt. The four costs are integer micro-USD.
 ```
 
 Run `node scripts/compare-agent-runs.mjs paired-runs.json`. The report separates individual checks from runs that passed every check. The cost delta uses only pairs with all four costs recorded for both runs. Keep check order and meaning consistent within each pair. The command scores recorded evidence locally and uses no credentials, payments or live calls.
+
+## First live evidence check
+
+On December 3, 2026 at 13:10 UTC, the production Arc portfolio and Morpho Blue were queried for the same public Arc address (`0x643b1a6f07f0e707ec08f19ceb16ee9f29beae3a`) and Morpho market (`0xc2db905f174e5defcce01d321b09f15f78856a36a21b90cc7e1abbc29225815d`).
+
+| Observation | Morpho market position | Holder Center via Zerion |
+| --- | --- | --- |
+| Debt (USDC) | 16,038.754210 | 16,038.754185 |
+| Collateral (cirBTC) | 0.47285499 | 0.47285499 |
+| Indexed loan block | 34,440,293 | 34,434,429 |
+| Separate wallet USDC | Outside this endpoint | 2.720505589781956872 |
+
+The 0.000025 USDC debt difference was observed across different blocks. The wallet balance was reported by Zerion and has not been independently verified. This is a live source check for preparing the benchmark case. It did not invoke the Scout model or measure provider costs, so it cannot establish a model-quality improvement or cost delta.
