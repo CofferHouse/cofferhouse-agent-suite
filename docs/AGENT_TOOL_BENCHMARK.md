@@ -36,3 +36,9 @@ On December 3, 2026 at 13:10 UTC, the production Arc portfolio and Morpho Blue w
 | Separate wallet USDC | Outside this endpoint | 2.720505589781956872 |
 
 The 0.000025 USDC debt difference was observed across different blocks. The wallet balance was reported by Zerion and has not been independently verified. This is a live source check for preparing the benchmark case. It did not invoke the Scout model or measure provider costs, so it cannot establish a model-quality improvement or cost delta.
+
+## Run the paired Scout analysis
+
+Provide a private local JSON file with two fields: `cycle` (a recorded Scout cycle with a `REVIEW` decision) and `zerionObservation` (a captured `OBSERVED` response from the Arc portfolio endpoint for the same public wallet). Feed only public research evidence to the model. Run `node scripts/run-scout-tool-pair.mjs captured-case.json` with `GEMINI_API_KEY` available to the process and an optional `GEMINI_MODEL` override.
+
+This invokes the existing Scout incident analyzer twice with fresh requests, the same model and the same policy. Only the second condition receives the Zerion observation. Each request caps output at 1,024 tokens and reports available provider usage separately. Score the two returned analyses against the common checklist above. Report USD costs only when the applicable charges are known.

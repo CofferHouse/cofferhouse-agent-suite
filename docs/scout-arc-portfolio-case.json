@@ -1,0 +1,31 @@
+{
+  "cycle": {
+    "policy": { "mode": "read-only" },
+    "decision": {
+      "action": "REVIEW",
+      "reason": "Summarize Arc wallet balances, Morpho collateral and debt. Identify the source and block of each amount and disclose any missing or unmatched observations."
+    },
+    "observation": {
+      "chainId": 5042,
+      "wallet": "0x643b1a6f07f0e707ec08f19ceb16ee9f29beae3a",
+      "morpho": {
+        "marketId": "0xc2db905f174e5defcce01d321b09f15f78856a36a21b90cc7e1abbc29225815d",
+        "indexedBlock": 34440293,
+        "borrowUSDC": "16038.754210",
+        "collateralCirBTC": "0.47285499"
+      }
+    }
+  },
+  "zerionObservation": {
+    "status": "OBSERVED",
+    "source": "Zerion",
+    "address": "0x643b1a6f07f0e707ec08f19ceb16ee9f29beae3a",
+    "checkedAt": "2026-12-03T13:10:40.206Z",
+    "partial": false,
+    "positions": [
+      { "type": "wallet", "symbol": "USDC", "quantity": "2.720505589781956872", "sourceBlock": 34440293 },
+      { "type": "loan", "symbol": "USDC", "quantity": "16038.754185", "sourceBlock": 34434429,
+        "marketId": "0xc2db905f174e5defcce01d321b09f15f78856a36a21b90cc7e1abbc29225815d" }
+    ]
+  }
+}
