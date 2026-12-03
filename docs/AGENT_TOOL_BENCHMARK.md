@@ -1,0 +1,25 @@
+# Compare Scout with and without a metered data tool
+
+Circle's [Funded Agent Index](https://agentic-works.circle.com/experiments/funded-agent-index) compares checked outcomes and incremental cost under two tool-access conditions. Its experiment changes access to paid capabilities alongside funding. Use the paired design here to evaluate one concrete capability at a time.
+
+For the first Scout case, ask for an Arc wallet position summary. Before either run, record the expected balances, position types and debt from independent onchain evidence where available. Define the same ordered, binary checks for both conditions: correct chain, balance matches evidence, debt appears separately, each claim has a source, and unknown fields are disclosed. Use the same model, task, checks and time window. Run each condition starting from a fresh session. The baseline uses existing read-only evidence tools; the treatment additionally receives the wallet-position observation. Repeat with independently selected cases before drawing conclusions.
+
+Record one JSON entry per matched attempt. The four costs are integer micro-USD. Enter zero only for a known zero cost and null for missing cost. Treat the sample below as illustrative.
+
+```json
+[
+  {
+    "id": "arc-wallet-case-1-repeat-1",
+    "baseline": {
+      "checks": [true, false, true, true, true],
+      "costMicrousd": {"model": 6000, "services": 0, "verification": 0, "search": 0}
+    },
+    "toolAccess": {
+      "checks": [true, true, true, true, true],
+      "costMicrousd": {"model": 6000, "services": 2000, "verification": 0, "search": 0}
+    }
+  }
+]
+```
+
+Run `node scripts/compare-agent-runs.mjs paired-runs.json`. The report separates individual checks from runs that passed every check. The cost delta uses only pairs with all four costs recorded for both runs. Keep check order and meaning consistent within each pair. The command scores recorded evidence locally and uses no credentials, payments or live calls.
