@@ -22,6 +22,8 @@ Import this repository into Vercel and keep the default build command (`npm run 
 | `TELEGRAM_BOT_USERNAME` | Optional | Public bot username used to build each holder's temporary connection link. |
 | `TELEGRAM_WEBHOOK_SECRET` | Optional | Secret Telegram presents to the protected linking webhook. |
 | `GEMINI_API_KEY` | Optional | Produces bounded incident briefings; deterministic fallback remains active without it. |
+| `JUPITER_API_KEY` | Optional | Enables Scout’s read-only Jupiter Lend discovery on Solana. |
+| `HUMMINGBOT_READ_ORIGIN`, `HUMMINGBOT_READ_TOKEN` | Optional | Enable exact Meteora pool reads through a deployed, dedicated read-only Gateway proxy. The public Meteora Data API works independently. |
 | `GEMINI_MODEL` | Optional | Overrides the documented default model. |
 | `UNISWAP_API_KEY` | Recommended for DEX research | Enables protected official read-only quotes for Arc chain ID `5042`. The key remains server-side. |
 | `SCOUT_RECEIPT_REGISTRY_ADDRESS` | Optional | Identifies a reviewed, deployed Arc receipt registry. No deployment is assumed. |
@@ -86,3 +88,11 @@ Configure `UNISWAP_API_KEY` to enable the `GET UNISWAP QUOTE` controls in DEX Po
 ## Operational boundary
 
 The server agent observes, evaluates, decides, records, and alerts. It has no wallet, custody, signing, transaction-building, or execution permission.
+
+### Verify optional agent and bot integrations
+
+- Telegram: after setting all three Telegram variables in the server environment, register the official bot webhook at `/api/alerts/telegram/webhook` with the matching secret. `GET /api/alerts/telegram/challenge` reports local configuration only. Verify actual bot linking, delivery, preference isolation and disconnect with two test holders before announcing alerts.
+- Jupiter: query `GET /api/scout/solana` after redeploying with the provider key. Confirm successful discovery with source evidence. `NOT_CONFIGURED` indicates a missing key.
+- Meteora Gateway: provision the dedicated read proxy before setting the origin and token. Query `GET /api/scout/gateway-meteora?pool=<public-pool-address>` and verify the response identifies the requested pool. The separate public Meteora scanner uses `/api/scout/meteora`.
+- Gemini: use the [paired Scout benchmark](AGENT_TOOL_BENCHMARK.md) in a test environment. `boundedIntelligence` in `/api/health` indicates configuration, and the paired run verifies actual model responses.
+- DCA: the [bounded DCA planner](POST_HACKATHON_BUILD_PLAN.md#first-bot-bounded-dca-planner) requires implementation before there is a deployment to configure.

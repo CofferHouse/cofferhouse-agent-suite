@@ -1626,10 +1626,16 @@ async function loadTelegramAlertReadiness() {
     const response = await fetch("/api/alerts/telegram/challenge", { headers: { Accept: "application/json" } });
     const readiness = await response.json();
     if (!response.ok) throw new Error(readiness.error ?? `Telegram readiness failed (${response.status}).`);
+    const missing = [
+      [readiness.durableStore, "alert storage"],
+      [readiness.botConfigured, "official bot credentials"],
+      [readiness.usernameConfigured, "bot username"],
+      [readiness.webhookProtected, "webhook protection"]
+    ].filter(([ready]) => ready === false).map(([, label]) => label);
     telegramAlertState = {
       ...telegramAlertState,
       mode: readiness.configured ? "ready" : "setup",
-      message: readiness.configured ? "Official alert channel is ready for individual holder connections." : "The interface is ready. The official CofferHouse bot will be activated later by the project owner.",
+      message: readiness.configured ? "Official alert channel is ready for individual holder connections." : `Telegram alerts are unavailable until setup is complete.${missing.length ? ` Pending: ${missing.join(", ")}.` : ""}`,
       readiness
     };
   } catch (error) {
