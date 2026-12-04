@@ -1,3 +1,4 @@
+import { performance } from 'node:perf_hooks';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { analyzeAgentCycle, geminiConfigured } from '../server/_gemini.js';
@@ -21,6 +22,7 @@ export async function runScoutToolPair(input, analyze = analyzeAgentCycle) {
     ['toolAccess', { ...cycle.observation, arcPortfolio: observation }],
   ]) {
     let usage = null;
+    const startedAt = performance.now();
     const analysis = await analyze({ ...cycle, observation: evidence }, {
       maxOutputTokens: 1024,
       onUsage: reported => {
@@ -33,7 +35,8 @@ export async function runScoutToolPair(input, analyze = analyzeAgentCycle) {
     if (analysis.source !== 'gemini') {
       throw Error(`Scout did not return a model result for ${condition}. The pair is incomplete.`);
     }
-    results[condition] = { analysis, usage };
+    const analysisLatencyMs = Math.round(performance.now() - startedAt);
+    results[condition] = { analysis, usage, analysisLatencyMs };
   }
 
   return { model: process.env.GEMINI_MODEL || 'gemini-3.8-flash', ...results };
