@@ -16,6 +16,9 @@ test('Scout pair varies only the extra observation and retains reported usage', 
   assert.deepEqual(calls, [cycle, { ...cycle, observation: { ...cycle.observation, arcPortfolio: zerionObservation } }]);
   assert.equal(result.baseline.usage.total_input_tokens, 12);
   assert.equal(result.toolAccess.usage.total_thought_tokens, null);
+  for (const { analysisLatencyMs } of [result.baseline, result.toolAccess]) {
+    assert.ok(Number.isSafeInteger(analysisLatencyMs) && analysisLatencyMs >= 0);
+  }
 });
 
 test('Scout pair stops if the first condition falls back to deterministic analysis', async () => {
