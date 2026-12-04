@@ -19,6 +19,7 @@ import { coinbaseHtml } from '../../../packages/agent-modules/coinbase-view.js';
 import { simulateCoinbasePurchase } from '../../../packages/arc-data/coinbase.js';
 import { sealDocument } from '../../../packages/evidence/integrity.js';
 import { botLabHtml, mountBotLab } from "../../../packages/agent-modules/bot-lab-view.js";
+import { dcaPlanHtml, mountDcaPlan } from "../../../packages/agent-modules/dca-plan-view.js";
 import { createHolderI18n } from "../../../packages/ui/holder-i18n.js";
 import { mountMembershipRoom } from "../../../packages/agent-modules/membership-room.js";
 import "./styles.css";
@@ -280,7 +281,7 @@ function render() {
       ${suiteGroups.filter(group => group.views.length > 1 && group.views.includes(activeSuiteView)).map(group => `<div class="suite-subnav" aria-label="${group.label} sections">${group.views.map(id => { const tab = suiteTabs.find(item => item.id === id); return `<button class="suite-tab suite-subtab ${activeSuiteView === id ? "active" : ""}" data-view="${id}" type="button" aria-controls="${suiteViewTargets[tab.id]}" aria-current="${activeSuiteView === id ? "page" : "false"}">${tab.label}</button>`; }).join("")}</div>`).join("") }
     </nav>
     <main id="main-content" tabindex="-1">
-      <section id="bot-lab" data-suite-view="bots" class="suite-view ${activeSuiteView === "bots" ? "is-active" : ""}">${botLabHtml()}</section>
+      <section id="bot-lab" data-suite-view="bots" class="suite-view ${activeSuiteView === "bots" ? "is-active" : ""}">${dcaPlanHtml()}${botLabHtml()}</section>
       <section class="holder-center suite-view ${activeSuiteView === "holder" ? "is-active" : ""}" data-suite-view="holder" id="holder-center" aria-labelledby="holder-center-title">
         <header class="holder-hero">
           <div><p class="eyebrow">YOUR KEY TO THE HOUSE · DEMO MODE</p><h1 id="holder-center-title">Holder Command Center.</h1><p>One place for membership, progression, rewards and the CofferHouse tools unlocked by your access key.</p></div>
@@ -826,6 +827,7 @@ function render() {
 
   mountMembershipRoom();
   mountBotLab();
+  mountDcaPlan();
   mountIdleCapital(app, idleCapitalState, { download: downloadScoutReceipt, getEarnData: () => earnKitState.mode === 'ready' ? earnKitState.data : null, refreshEarn: loadEarnKitVaults, openGuardian: () => openSuiteView("guardian") });
   mountPublicVenue(app, publicVenueState, { download: downloadScoutReceipt });
   mountArcPortfolio(app, arcPortfolioState, { address: holderIdentity.address, render });
