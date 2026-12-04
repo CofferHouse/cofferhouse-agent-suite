@@ -28,6 +28,7 @@ export async function deliverSubscriberAlert(alert, environment = process.env) {
   const eligible = subscriptions.filter((subscription) => telegramSubscriptionWantsAlert(subscription, alert));
   let delivered = 0;
   let failed = 0;
+  let historyWriteFailures = 0;
   for (const subscription of eligible) {
     const key = deliveryKey(subscription.walletAddress, alert.fingerprint);
     const claimed = await setJsonIfAbsent(key, { claimedAt: new Date().toISOString() }, 7 * 24 * 60 * 60);
@@ -35,12 +36,17 @@ export async function deliverSubscriberAlert(alert, environment = process.env) {
     try {
       const text = `${alert.title}\n${alert.message}\nCategories: ${categories.join(", ")}\nPolicy: ${alert.policyVersion}\nAlert: ${alert.fingerprint}`;
       await sendTelegramMessage({ chatId: subscription.chatId, text }, environment);
-      delivered += 1;
-      await pushJson(DELIVERY_HISTORY_KEY, { walletAddress: subscription.walletAddress, fingerprint: alert.fingerprint, categories, deliveredAt: new Date().toISOString() }, 250);
-    } catch (error) {
+    } catch {
       failed += 1;
       await deleteJson(key);
+      continue;
+    }
+    delivered += 1;
+    try {
+      await pushJson(DELIVERY_HISTORY_KEY, { walletAddress: subscription.walletAddress, fingerprint: alert.fingerprint, categories, deliveredAt: new Date().toISOString() }, 250);
+    } catch {
+      historyWriteFailures += 1;
     }
   }
-  return { configured: true, eligible: eligible.length, delivered, failed, categories };
+  return { configured: true, eligible: eligible.length, delivered, failed, historyWriteFailures, categories };
 }
