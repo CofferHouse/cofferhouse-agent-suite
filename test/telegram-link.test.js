@@ -65,3 +65,49 @@ test("updates only normalized preferences on an active subscription", () => {
   assert.equal(updated.updatedAt, "2026-10-10T20:00:00.000Z");
   assert.throws(() => updateTelegramSubscription({ ...subscription, active: false }, {}), /active/i);
 });
+
+test("a Telegram delivery remains deduplicated when writing history fails", async (t) => {
+  const { deliverSubscriberAlert } = await import("../server/_subscriber-alerts.js");
+  const redisUrl = "https://redis.cofferhouse.test";
+  const previousEnv = { ...process.env };
+  t.after(() => {
+    for (const key of ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"]) {
+      if (previousEnv[key] === undefined) delete process.env[key];
+      else process.env[key] = previousEnv[key];
+    }
+  });
+  process.env.UPSTASH_REDIS_REST_URL = redisUrl;
+  process.env.UPSTASH_REDIS_REST_TOKEN = "redis-test-credential-0000";
+  const walletAddress = "0x0000000000000000000000000000000000000001";
+  let claimed = false;
+  let sends = 0;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (String(url).startsWith("https://api.telegram.org/")) {
+      sends += 1;
+      return Response.json({ ok: true });
+    }
+    assert.equal(url, redisUrl);
+    const [command] = JSON.parse(options.body);
+    if (command === "SMEMBERS") return Response.json({ result: [walletAddress] });
+    if (command === "GET") return Response.json({ result: JSON.stringify({
+      schema: "cofferhouse.telegram.subscription.v1", walletAddress, active: true,
+      chatId: "42", preferences: { guardianAttention: true }
+    }) });
+    if (command === "SET") {
+      const result = claimed ? null : "OK";
+      claimed = true;
+      return Response.json({ result });
+    }
+    assert.equal(command, "LPUSH");
+    return new Response(null, { status: 503 });
+  });
+  const alert = { schema: "cofferhouse.guardian.agent-alert.v1", fingerprint: "guardian-test" };
+  const env = { TELEGRAM_BOT_TOKEN: "test-token" };
+  const first = await deliverSubscriberAlert(alert, env);
+  const second = await deliverSubscriberAlert(alert, env);
+  assert.equal(first.delivered, 1);
+  assert.equal(first.failed, 0);
+  assert.equal(first.historyWriteFailures, 1);
+  assert.equal(second.delivered, 0);
+  assert.equal(sends, 1);
+});
