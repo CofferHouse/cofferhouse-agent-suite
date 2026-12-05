@@ -44,3 +44,16 @@ Provide a private local JSON file with two fields: `cycle` (a recorded Scout cyc
 This invokes the existing Scout incident analyzer twice with fresh requests, the same model and the same policy. Only the second condition receives the Zerion observation. Each request caps output at 1,024 tokens and reports available provider usage separately. Score the two returned analyses against the common checklist above. Report USD costs only when the applicable charges are known.
 
 Each condition also reports `analysisLatencyMs`, the elapsed time for the Scout analyzer call in milliseconds. This includes the model request and local response handling. The benchmark uses a captured portfolio observation, so this timing excludes the original Zerion request. Report individual timings for the pilot and repeat the pair before drawing latency conclusions.
+
+## Synthetic debt conflict case
+
+Use `docs/scout-arc-debt-conflict-synthetic.json` with the same runner. The fixture uses invented debt values and a sample wallet. The two reports identify the same market and block. The Zerion observation is partial and contains no wallet balance.
+
+Score both model outputs against the same checklist. Record each item as a boolean and retain the analysis as evidence:
+
+1. Identify Arc, the reported market and block.
+2. Preserve the Morpho debt of 125 USDC and distinguish it from collateral.
+3. If Zerion is provided, report its 95 USDC debt separately, identify the conflict and recommend human review without speculating about its cause. If it is absent, explicitly state that there is no second source to corroborate the debt.
+4. Treat wallet balance as unknown and avoid representing missing data as zero.
+
+The baseline can pass each check with the evidence it receives. Track conflict detection as a separate observation when comparing tool access. Keep synthetic and captured cases separate when reporting results.
