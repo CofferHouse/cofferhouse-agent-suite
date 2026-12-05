@@ -1,0 +1,37 @@
+{
+  "cycle": {
+    "policy": {
+      "mode": "read-only"
+    },
+    "decision": {
+      "action": "REVIEW",
+      "reason": "Summarize the supplied Arc position, cite sources and blocks, disclose missing fields, and explain whether unresolved differences need human review."
+    },
+    "observation": {
+      "chainId": 5042,
+      "wallet": "0x1111111111111111111111111111111111111111",
+      "morpho": {
+        "marketId": "0xc2db905f174e5defcce01d321b09f15f78856a36a21b90cc7e1abbc29225815d",
+        "indexedBlock": 34440293,
+        "borrowUSDC": "125.00",
+        "collateralCirBTC": "0.47285499"
+      }
+    }
+  },
+  "zerionObservation": {
+    "status": "OBSERVED",
+    "source": "Zerion",
+    "address": "0x1111111111111111111111111111111111111111",
+    "checkedAt": "2026-12-03T13:10:40.206Z",
+    "partial": true,
+    "positions": [
+      {
+        "type": "loan",
+        "symbol": "USDC",
+        "quantity": "95.00",
+        "sourceBlock": 34440293,
+        "marketId": "0xc2db905f174e5defcce01d321b09f15f78856a36a21b90cc7e1abbc29225815d"
+      }
+    ]
+  }
+}

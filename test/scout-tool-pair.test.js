@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runScoutToolPair } from '../scripts/run-scout-tool-pair.mjs';
 
-const cycle = { observation: { chainId: 5042 }, decision: { action: 'REVIEW' } };
-const zerionObservation = { source: 'Zerion', status: 'OBSERVED', positions: [] };
+const wallet = "0x0000000000000000000000000000000000000001";
+const cycle = { observation: { chainId: 5042, wallet }, decision: { action: 'REVIEW' } };
+const zerionObservation = { source: 'Zerion', status: 'OBSERVED', positions: [], address: wallet };
 
 test('Scout pair varies only the extra observation and retains reported usage', async () => {
   const calls = [];
@@ -28,4 +29,11 @@ test('Scout pair stops if the first condition falls back to deterministic analys
     return { source: 'deterministic-fallback' };
   }), /pair is incomplete/);
   assert.equal(calls, 1);
+});
+
+test('Scout rejects unrelated wallet evidence before invoking either analysis', async () => {
+  const unrelated = { ...zerionObservation, address: '0x0000000000000000000000000000000000000002' };
+  await assert.rejects(runScoutToolPair({ cycle, zerionObservation: unrelated }, () => {
+    assert.fail('Invalid evidence must not reach the model');
+  }), /same valid wallet on Arc/);
 });
