@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import healthHandler from "../server/health.js";
-import statusHandler, { isDetailedStatusAuthorized } from "../server/agent/status.js";
+import statusHandler, { isDetailedStatusAuthorized, publicStatus } from "../server/agent/status.js";
 import verifyHandler from "../server/receipt/verify.js";
 import dexPoolHandler from "../server/dex/pools.js";
 import dexQuoteHandler from "../server/dex/quote.js";
@@ -157,4 +157,18 @@ test("DEX pool endpoint requires a complete contract address", async () => {
   const response = responseMock();
   await dexPoolHandler({ method: "GET", query: { token: "USDC" } }, response);
   assert.equal(response.statusCode, 400);
+});
+
+test("public Scout status summarizes RPC verification without disclosing operator details", () => {
+  const summary = publicStatus({
+    ranAt: "2026-12-05T14:00:00Z",
+    verification: { status: "incomplete", marketsVerified: 2, error: "private diagnostic" },
+    decision: { action: "WATCH", reason: "internal context" },
+    guardian: { watches: ["private watch"] }
+  });
+  assert.deepEqual(summary, {
+    ranAt: "2026-12-05T14:00:00Z", health: "online",
+    decision: { action: "WATCH" }, verification: { status: "incomplete", marketsVerified: 2 }
+  });
+  assert.equal(publicStatus({}).verification, null);
 });

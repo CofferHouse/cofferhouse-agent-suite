@@ -33,9 +33,14 @@ export function isDetailedStatusAuthorized(request, expected = process.env.SCOUT
   return expectedBytes.length === receivedBytes.length && timingSafeEqual(expectedBytes, receivedBytes);
 }
 
-function publicStatus(status) {
+export function publicStatus(status) {
   if (!status) return null;
+  const rpc = status.verification;
+  const verification = ["verified", "incomplete", "unavailable", "not-configured"].includes(rpc?.status)
+    ? { status: rpc.status, marketsVerified: Number.isSafeInteger(rpc.marketsVerified) && rpc.marketsVerified >= 0 ? rpc.marketsVerified : null }
+    : null;
   return {
+    verification,
     ranAt: status.ranAt ?? null,
     health: status.error ? "degraded" : "online",
     decision: status.decision?.action ? { action: status.decision.action } : null
