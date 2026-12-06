@@ -16,6 +16,13 @@ export async function runScoutToolPair(input, analyze = analyzeAgentCycle) {
     throw Error('Expected a bounded Scout REVIEW cycle and a captured Zerion portfolio observation.');
   }
 
+  const wallet = cycle.observation.wallet;
+  if (cycle.observation.chainId !== 5042 || typeof wallet !== 'string' ||
+      !/^0x[0-9a-f]{40}$/i.test(wallet) || typeof observation.address !== 'string' ||
+      observation.address.toLowerCase() !== wallet.toLowerCase()) {
+    throw Error('The pair must reference the same valid wallet on Arc.');
+  }
+
   const results = {};
   for (const [condition, evidence] of [
     ['baseline', cycle.observation],
