@@ -235,6 +235,16 @@ function render() {
   const activeActionApproval = actionApprovalFresh ? actionApproval : null;
   const missionControl = buildMissionControl({ scan: agentScan, session: researchSession, actionPreview, actionApproval: activeActionApproval, guardianObservation, durableGuardianObservation, automationEvaluation, deployment: serverRuntime.deployment });
   const runtimeConnection = runtimeConnectionLabel(serverRuntime);
+  const scoutCycleLabel = ({
+    OPERATIONAL: "Cycle up to date",
+    DEGRADED_STALE: "Cycle overdue",
+    DEGRADED_RECOVERABLE: "Latest attempt failed",
+    DEGRADED_INTERRUPTED: "Latest attempt interrupted",
+    RUNNING: "Cycle in progress",
+    READY_FOR_FIRST_RUN: "Waiting for first cycle",
+    SETUP_REQUIRED: "Scheduler setup required"
+  })[serverRuntime.deployment?.status] ?? "Cycle status unavailable";
+  const scoutCycleAge = serverRuntime.deployment?.ageMinutes;
   const actionLendingStrategy = researchSession?.outputs.strategy ?? strategyProposal;
   const actionDexStrategy = researchSession?.outputs.dexStrategy ?? dexStrategyProposal;
   const coordinatedReceiptId = researchSessionReceipt?.receiptId;
@@ -290,7 +300,9 @@ function render() {
         <div class="holder-demo-note"><b>REPRESENTATIVE PREVIEW</b><span>This screen demonstrates the holder experience. It does not claim NFT ownership, token balances, rewards or financial execution.</span></div>
         <section class="server-runtime" aria-labelledby="holder-scout-status">
           <div><h2 id="holder-scout-status">Scout activity</h2>
-            <b>${h(runtimeConnection.status)}</b>
+            <b>${h(serverRuntime.mode === "ready" ? scoutCycleLabel : runtimeConnection.status)}</b>
+            ${serverRuntime.mode === "unavailable" && serverRuntime.status?.ranAt ? "<p>Showing the last available cycle.</p>" : ""}
+            ${serverRuntime.mode === "ready" && Number.isSafeInteger(scoutCycleAge) ? `<p>${scoutCycleAge} min since the last recorded cycle.</p>` : ""}
             <p>Latest recorded cycle: ${h(serverRuntime.status?.ranAt ? new Date(serverRuntime.status.ranAt).toLocaleString() : "—")}</p>
             <p>Decision: ${h(serverRuntime.status?.decision?.action ?? "—")}</p>
             <p>Arc contract check: ${h(serverRuntime.status?.verification?.status ?? "not reported")}${Number.isSafeInteger(serverRuntime.status?.verification?.marketsVerified) ? ` · ${serverRuntime.status.verification.marketsVerified} markets` : ""}</p>
