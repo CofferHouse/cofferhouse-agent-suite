@@ -288,6 +288,15 @@ function render() {
           <div class="holder-connection ${holderIdentity.isArc ? "connected" : ""}"><span>WALLET STATUS</span><b>${h(holderIdentity.status.replaceAll("_", " "))}</b><small>${h(holderIdentity.message)}</small>${holderIdentity.address ? `<code title="${h(holderIdentity.address)}">${h(shortId(holderIdentity.address))} · ${holderIdentity.isArc ? "ARC MAINNET" : `CHAIN ${holderIdentity.chainId ?? "?"}`}</code>` : ""}<button class="holder-connect-wallet" type="button" ${holderIdentityBusy || !window.ethereum ? "disabled" : ""}>${holderIdentityBusy ? "CONNECTING…" : holderIdentity.address ? "REFRESH READ-ONLY IDENTITY" : window.ethereum ? "CONNECT READ-ONLY WALLET" : "INSTALL A BROWSER WALLET"}</button></div>
         </header>
         <div class="holder-demo-note"><b>REPRESENTATIVE PREVIEW</b><span>This screen demonstrates the holder experience. It does not claim NFT ownership, token balances, rewards or financial execution.</span></div>
+        <section class="server-runtime" aria-labelledby="holder-scout-status">
+          <div><h2 id="holder-scout-status">Scout activity</h2>
+            <b>${h(runtimeConnection.status)}</b>
+            <p>Latest recorded cycle: ${h(serverRuntime.status?.ranAt ? new Date(serverRuntime.status.ranAt).toLocaleString() : "—")}</p>
+            <p>Decision: ${h(serverRuntime.status?.decision?.action ?? "—")}</p>
+            <p>Arc contract check: ${h(serverRuntime.status?.verification?.status ?? "not reported")}${Number.isSafeInteger(serverRuntime.status?.verification?.marketsVerified) ? ` · ${serverRuntime.status.verification.marketsVerified} markets` : ""}</p>
+          </div>
+          <button type="button" class="holder-open-tool" data-view="scout">Open Scout and review scan receipts</button>
+        </section>
         <section id="membership-rehearsal" class="membership-rehearsal"></section>
         <section class="holder-alert-center ${h(telegramAlertState.mode)}" aria-labelledby="holder-alert-title">
           <div class="holder-alert-copy"><span>PERSONAL ALERT CHANNEL · TELEGRAM</span><h2 id="holder-alert-title">Your markets. Your preferences. Your alerts.</h2><p>Link one Telegram chat to the connected wallet and choose what deserves your attention. The signature only proves wallet control; it cannot move funds or approve tokens.</p><div class="holder-alert-status"><b>${telegramAlertState.mode === "connected" ? "CONNECTED ✓" : telegramAlertState.readiness?.configured ? telegramAlertState.mode.toUpperCase() : telegramAlertState.mode === "checking" ? "CHECKING" : "BOT ACTIVATION PENDING"}</b><small>${h(telegramAlertState.message)}</small></div></div>
