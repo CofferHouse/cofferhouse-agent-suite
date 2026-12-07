@@ -905,6 +905,23 @@ try {
     await page.reload();
     await page.waitForFunction(() => document.documentElement.lang === "es");
     assert.equal(await page.locator("#holder-language").inputValue(), "es");
+    await page.locator('.suite-tab[data-view="bots"]').click();
+    const dca = page.locator("#dca-plan-form");
+    await page.getByText("DCA schedule preview", { exact: true }).click();
+    for (const [name, value] of Object.entries({
+      asset: "ETH", amountUsdc: "10", monthlyCapUsdc: "15",
+      startDate: "2027-01-01", endDate: "2027-01-02"
+    })) await dca.locator(`[name="${name}"]`).fill(value);
+    await dca.getByRole("button", { name: "Preview plan" }).click();
+    await page.locator('.suite-tab[data-view="scout"]').click();
+    await page.locator('.suite-tab[data-view="bots"]').click();
+    assert.equal(await dca.locator('[name="asset"]').inputValue(), "ETH");
+    assert.match(await page.locator("[data-dca-schedule]").innerText(), /Skipped due to monthly cap/);
+    assert.equal(await dca.getByRole("button", { name: "Download JSON" }).isEnabled(), true);
+    await dca.locator('[name="monthlyCapUsdc"]').fill("20");
+    assert.equal(await dca.getByRole("button", { name: "Download JSON" }).isEnabled(), false);
+    await dca.getByRole("button", { name: "Clear preview" }).click();
+    assert.equal(await dca.locator('[name="asset"]').inputValue(), "");
     results.push({ viewport, gateway: "PASS", vaultExposure: "PASS", languages: 5, languagePersistence: "PASS", evidenceDownloads: "PASS", unavailableSources: "PASS", walletChangeDuringRequest: "PASS", walletAccountNetworkDisconnect: "PASS", horizontalOverflow: false });
     await context.close();
   }
