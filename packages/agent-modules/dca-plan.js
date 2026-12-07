@@ -1,4 +1,5 @@
 const dayMs = 86_400_000;
+const schema = "cofferhouse.dca-plan-preview.v1";
 const intervalDays = { daily: 1, weekly: 7, fortnightly: 14 };
 
 function usdcAmount(value) {
@@ -12,7 +13,7 @@ function usdcAmount(value) {
 }
 
 function utcDay(value) {
-  const time = Date.parse(value);
+  const time = typeof value === "string" ? Date.parse(value) : NaN;
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
       !Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== value) {
     throw new RangeError("Use valid start and end dates.");
@@ -21,7 +22,7 @@ function utcDay(value) {
 }
 
 export function previewDcaPlan({ asset, cadence, amountUsdc, monthlyCapUsdc, startDate, endDate }) {
-  if (!/^[A-Z0-9]{2,12}$/.test(asset ?? "") || !Object.hasOwn(intervalDays, cadence)) {
+  if (typeof asset !== "string" || !/^[A-Z0-9]{2,12}$/.test(asset) || !Object.hasOwn(intervalDays, cadence)) {
     throw new RangeError("Use a 2–12 character asset ticker and select a cadence.");
   }
   const amount = usdcAmount(amountUsdc);
@@ -46,9 +47,22 @@ export function previewDcaPlan({ asset, cadence, amountUsdc, monthlyCapUsdc, sta
     schedule.push({ date: day, status: fitsCap ? "PREVIEWED" : "SKIPPED_MONTHLY_CAP", plannedMicroUsdc: String(planned) });
   }
   return {
-    schema: "cofferhouse.dca-plan-preview.v1",
+    schema,
     asset, cadence, startDate, endDate,
     amountMicroUsdc: String(amount), monthlyCapMicroUsdc: String(cap),
     totalPlannedMicroUsdc: String(total), schedule
   };
+}
+
+export function readDcaPlanInputs(saved) {
+  if (saved?.schema !== schema) throw Error("Unknown DCA plan format.");
+  const decimal = (value) => {
+    if (typeof value !== "string" || !/^[1-9][0-9]{0,12}$/.test(value)) {
+      throw Error("Invalid saved USDC amount.");
+    }
+    const digits = value.padStart(7, "0");
+    return `${digits.slice(0, -6)}.${digits.slice(-6)}`;
+  };
+  const { asset, cadence, startDate, endDate, amountMicroUsdc, monthlyCapMicroUsdc } = saved;
+  return { asset, cadence, startDate, endDate, amountUsdc: decimal(amountMicroUsdc), monthlyCapUsdc: decimal(monthlyCapMicroUsdc) };
 }
