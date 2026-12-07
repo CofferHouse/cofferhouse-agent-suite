@@ -43,3 +43,14 @@ test("DCA review summarizes UTC dates, monthly usage and exact balance gaps", ()
   assert.match(dcaScheduleCsv(plan), /2028-02-29,SKIPPED_MONTHLY_CAP,0\r\n/);
   assert.throws(() => previewDcaPlan({ ...inputs, availableUsdc: "-1" }), /USDC amounts/);
 });
+
+test("optional fees affect funding without consuming the principal cap", () => {
+  const plan = previewDcaPlan({ ...inputs, feeUsdc: "0.000002", availableUsdc: "0.200006" });
+  const result = summarizeDcaPlan(plan);
+  assert.equal(result.planned, 3);
+  assert.equal(result.fees, 6n);
+  assert.equal(result.totalWithFees, 300009n);
+  assert.equal(result.shortfall, 100003n);
+  assert.equal(result.covered, 2);
+  assert.deepEqual(previewDcaPlan(readDcaPlanInputs(plan)), plan);
+});
