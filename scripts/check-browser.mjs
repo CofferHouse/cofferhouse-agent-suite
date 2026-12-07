@@ -913,7 +913,7 @@ try {
       startDate: "2027-01-01", endDate: "2027-01-02"
     })) await dca.locator(`[name="${name}"]`).fill(value);
     await dca.getByRole("button", { name: "Preview plan" }).click();
-    await page.locator('.suite-tab[data-view="scout"]').click();
+    await page.locator('.suite-tab[data-view="hub"]').click();
     await page.locator('.suite-tab[data-view="bots"]').click();
     assert.equal(await dca.locator('[name="asset"]').inputValue(), "ETH");
     assert.match(await page.locator("[data-dca-schedule]").innerText(), /Skipped due to monthly cap/);
@@ -922,6 +922,15 @@ try {
     assert.equal(await dca.getByRole("button", { name: "Download JSON" }).isEnabled(), false);
     await dca.getByRole("button", { name: "Clear preview" }).click();
     assert.equal(await dca.locator('[name="asset"]').inputValue(), "");
+    await page.locator("[data-dca-import]").setInputFiles({
+      name: "dca-plan.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({
+        schema: "cofferhouse.dca-plan-preview.v1", asset: "ETH", cadence: "daily",
+        amountMicroUsdc: "10000000", monthlyCapMicroUsdc: "15000000",
+        startDate: "2027-01-01", endDate: "2027-01-02", schedule: []
+      }))
+    });
+    await page.getByText("Saved plan opened and schedule recalculated.").waitFor();
+    assert.match(await page.locator("[data-dca-schedule]").innerText(), /Skipped due to monthly cap/);
     results.push({ viewport, gateway: "PASS", vaultExposure: "PASS", languages: 5, languagePersistence: "PASS", evidenceDownloads: "PASS", unavailableSources: "PASS", walletChangeDuringRequest: "PASS", walletAccountNetworkDisconnect: "PASS", horizontalOverflow: false });
     await context.close();
   }
