@@ -7,12 +7,13 @@ let expanded = false;
 
 export function dcaPlanHtml() {
   return `<details class="bot-lab"${expanded ? " open" : ""}><summary>DCA schedule preview</summary>
-    <p>Simulate recurring USDC purchases using a UTC calendar-month cap. Estimates exclude fees and use a ticker as a label. No wallet or funds are used.</p>
+    <p>Simulate recurring USDC purchases using a UTC calendar-month cap. The monthly cap applies to purchase amounts. Any assumed fee is added separately. The ticker is a label. No wallet or funds are used.</p>
     <form id="dca-plan-form">
       <label>Asset ticker <input name="asset" maxlength="12" placeholder="ETH" required></label>
       <label>Cadence <select name="cadence"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="fortnightly">Every two weeks</option></select></label>
       <label>USDC per purchase <input name="amountUsdc" inputmode="decimal" required></label>
       <label>Monthly cap in USDC <input name="monthlyCapUsdc" inputmode="decimal" required></label>
+      <label>Estimated USDC fee per purchase (optional) <input name="feeUsdc" inputmode="decimal"></label>
       <label>Available USDC (optional, manual estimate) <input name="availableUsdc" inputmode="decimal"></label>
       <label>First date (UTC) <input name="startDate" type="date" required></label>
       <label>End date (UTC) <input name="endDate" type="date" required></label>
@@ -58,8 +59,14 @@ export function mountDcaPlan() {
     const summary = summarizeDcaPlan(plan);
     const balanceStatus = summary.shortfall === null ? "" : summary.shortfall > 0n
       ? ` Entered balance is short by ${formatUsdc(summary.shortfall)} USDC for the full plan.`
-      : " Entered balance covers the full plan before fees.";
+      : " Entered balance covers the full estimated plan.";
     status.textContent = `${formatUsdc(plan.totalPlannedMicroUsdc)} USDC planned for ${plan.asset}. UTC dates: ${summary.validity}. ${summary.planned} planned, ${summary.skipped} skipped.${balanceStatus}`;
+    if (plan.feeMicroUsdc !== undefined) {
+      status.textContent += ` Estimated fees: ${formatUsdc(summary.fees)} USDC. Total with fees: ${formatUsdc(summary.totalWithFees)} USDC.`;
+    }
+    if (summary.covered !== null) {
+      status.textContent += ` Entered balance covers ${summary.covered} of ${summary.planned} planned purchases.`;
+    }
     for (const [month, amount] of summary.months) {
       const item = document.createElement("li");
       item.textContent = `${month}: ${formatUsdc(amount)} / ${formatUsdc(plan.monthlyCapMicroUsdc)} USDC planned.`;
