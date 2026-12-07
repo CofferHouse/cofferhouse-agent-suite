@@ -1,4 +1,4 @@
-import { previewDcaPlan } from "./dca-plan.js";
+import { previewDcaPlan, readDcaPlanInputs } from "./dca-plan.js";
 
 let draft = {};
 let plan;
@@ -19,6 +19,8 @@ export function dcaPlanHtml() {
       <button type="reset">Clear preview</button>
       <button type="button" data-dca-download disabled>Download JSON</button>
     </form>
+    <label>Open a saved plan <input type="file" accept=".json,application/json" data-dca-import></label>
+    <p data-dca-import-status role="status"></p>
     <p data-dca-status role="status"></p><ol data-dca-schedule></ol>
   </details>`;
 }
@@ -81,6 +83,32 @@ export function mountDcaPlan() {
     draw();
   });
   draw();
+  const fileInput = document.querySelector("[data-dca-import]");
+  const importStatus = document.querySelector("[data-dca-import-status]");
+  let importRequest = 0;
+  fileInput.addEventListener("change", async () => {
+    const file = fileInput.files[0];
+    fileInput.value = "";
+    if (!file) return;
+    const request = ++importRequest;
+    const previousDraft = draft;
+    const previousPlan = plan;
+    try {
+      if (file.size > 131_072) throw Error("The saved plan exceeds 128 KiB.");
+      const contents = await file.text();
+      if (request !== importRequest || !form.isConnected || draft !== previousDraft || plan !== previousPlan) return;
+      const inputs = readDcaPlanInputs(JSON.parse(contents));
+      const restored = previewDcaPlan(inputs);
+      draft = inputs;
+      plan = restored;
+      errorMessage = "";
+      for (const [name, value] of Object.entries(draft)) form.elements.namedItem(name).value = value;
+      draw();
+      importStatus.textContent = "Saved plan opened and schedule recalculated.";
+    } catch {
+      if (request === importRequest) importStatus.textContent = "Could not open this file as a CofferHouse DCA plan.";
+    }
+  });
   download.addEventListener("click", () => {
     if (!plan) return;
     const url = URL.createObjectURL(new Blob([JSON.stringify(plan, null, 2)], { type: "application/json" }));
