@@ -1,4 +1,4 @@
-import { previewDcaPlan, readDcaPlanInputs } from "./dca-plan.js";
+import { previewDcaPlan, readDcaPlanInputs, summarizeDcaPlan, dcaScheduleCsv } from "./dca-plan.js";
 
 let draft = {};
 let plan;
@@ -13,15 +13,17 @@ export function dcaPlanHtml() {
       <label>Cadence <select name="cadence"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="fortnightly">Every two weeks</option></select></label>
       <label>USDC per purchase <input name="amountUsdc" inputmode="decimal" required></label>
       <label>Monthly cap in USDC <input name="monthlyCapUsdc" inputmode="decimal" required></label>
+      <label>Available USDC (optional, manual estimate) <input name="availableUsdc" inputmode="decimal"></label>
       <label>First date (UTC) <input name="startDate" type="date" required></label>
       <label>End date (UTC) <input name="endDate" type="date" required></label>
       <button type="submit">Preview plan</button>
       <button type="reset">Clear preview</button>
       <button type="button" data-dca-download disabled>Download JSON</button>
+      <button type="button" data-dca-csv disabled>Download CSV</button>
     </form>
     <label>Open a saved plan <input type="file" accept=".json,application/json" data-dca-import></label>
     <p data-dca-import-status role="status"></p>
-    <p data-dca-status role="status"></p><ol data-dca-schedule></ol>
+    <p data-dca-status role="status"></p><ul data-dca-months></ul><ol data-dca-schedule></ol>
   </details>`;
 }
 
@@ -38,6 +40,8 @@ export function mountDcaPlan() {
   const status = document.querySelector("[data-dca-status]");
   const schedule = document.querySelector("[data-dca-schedule]");
   const download = form.querySelector("[data-dca-download]");
+  const csv = form.querySelector("[data-dca-csv]");
+  const months = document.querySelector("[data-dca-months]");
   const details = form.closest("details");
   details.addEventListener("toggle", () => { expanded = details.open; });
   for (const [name, value] of Object.entries(draft)) {
@@ -46,10 +50,21 @@ export function mountDcaPlan() {
 
   const draw = () => {
     schedule.replaceChildren();
+    months.replaceChildren();
+    csv.disabled = !plan;
     download.disabled = !plan;
     status.textContent = errorMessage;
     if (!plan) return;
-    status.textContent = `${formatUsdc(plan.totalPlannedMicroUsdc)} USDC planned for ${plan.asset}.`;
+    const summary = summarizeDcaPlan(plan);
+    const balanceStatus = summary.shortfall === null ? "" : summary.shortfall > 0n
+      ? ` Entered balance is short by ${formatUsdc(summary.shortfall)} USDC for the full plan.`
+      : " Entered balance covers the full plan before fees.";
+    status.textContent = `${formatUsdc(plan.totalPlannedMicroUsdc)} USDC planned for ${plan.asset}. UTC dates: ${summary.validity}. ${summary.planned} planned, ${summary.skipped} skipped.${balanceStatus}`;
+    for (const [month, amount] of summary.months) {
+      const item = document.createElement("li");
+      item.textContent = `${month}: ${formatUsdc(amount)} / ${formatUsdc(plan.monthlyCapMicroUsdc)} USDC planned.`;
+      months.append(item);
+    }
     for (const row of plan.schedule) {
       const item = document.createElement("li");
       item.textContent = `${row.date}: ${row.status === "PREVIEWED" ? formatUsdc(row.plannedMicroUsdc) + " USDC" : "Skipped due to monthly cap"}`;
@@ -109,13 +124,18 @@ export function mountDcaPlan() {
       if (request === importRequest) importStatus.textContent = "Could not open this file as a CofferHouse DCA plan.";
     }
   });
-  download.addEventListener("click", () => {
-    if (!plan) return;
-    const url = URL.createObjectURL(new Blob([JSON.stringify(plan, null, 2)], { type: "application/json" }));
+  const saveFile = (contents, type, filename) => {
+    const url = URL.createObjectURL(new Blob([contents], { type }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = "cofferhouse-dca-preview.json";
+    link.download = filename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  download.addEventListener("click", () => {
+    if (plan) saveFile(JSON.stringify(plan, null, 2), "application/json", "cofferhouse-dca-preview.json");
+  });
+  csv.addEventListener("click", () => {
+    if (plan) saveFile(dcaScheduleCsv(plan), "text/csv", "cofferhouse-dca-schedule.csv");
   });
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { previewDcaPlan, readDcaPlanInputs } from "../packages/agent-modules/dca-plan.js";
+import { previewDcaPlan, readDcaPlanInputs, summarizeDcaPlan, dcaScheduleCsv } from "../packages/agent-modules/dca-plan.js";
 
 const inputs = {
   asset: "ETH", cadence: "daily", amountUsdc: "0.100001", monthlyCapUsdc: "0.200002",
@@ -29,4 +29,17 @@ test("opening a saved DCA plan recomputes the schedule and totals from its exact
   assert.deepEqual(previewDcaPlan(readDcaPlanInputs(edited)), valid);
   assert.throws(() => readDcaPlanInputs({ ...valid, amountMicroUsdc: "0" }), /Invalid saved USDC/);
   assert.throws(() => readDcaPlanInputs({ ...valid, schema: "unknown" }), /Unknown DCA/);
+});
+
+test("DCA review summarizes UTC dates, monthly usage and exact balance gaps", () => {
+  const plan = previewDcaPlan({ ...inputs, availableUsdc: "0" });
+  const summary = summarizeDcaPlan(plan, "2028-03-02");
+  assert.equal(summary.validity, "ended");
+  assert.equal(summarizeDcaPlan(plan, "2028-03-01").validity, "within date window");
+  assert.equal(summarizeDcaPlan(plan, "2028-02-26").validity, "upcoming");
+  assert.deepEqual([...summary.months], [["2028-02", 200002n], ["2028-03", 100001n]]);
+  assert.deepEqual([summary.planned, summary.skipped, summary.shortfall], [3, 1, 300003n]);
+  assert.deepEqual(previewDcaPlan(readDcaPlanInputs(plan)), plan);
+  assert.match(dcaScheduleCsv(plan), /2028-02-29,SKIPPED_MONTHLY_CAP,0\r\n/);
+  assert.throws(() => previewDcaPlan({ ...inputs, availableUsdc: "-1" }), /USDC amounts/);
 });

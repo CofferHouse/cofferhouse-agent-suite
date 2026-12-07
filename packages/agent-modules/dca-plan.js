@@ -2,13 +2,13 @@ const dayMs = 86_400_000;
 const schema = "cofferhouse.dca-plan-preview.v1";
 const intervalDays = { daily: 1, weekly: 7, fortnightly: 14 };
 
-function usdcAmount(value) {
+function usdcAmount(value, allowZero = false) {
   if (typeof value !== "string" || !/^(0|[1-9]\d{0,6})(\.\d{1,6})?$/.test(value)) {
     throw new RangeError("Use USDC amounts with up to six decimal places.");
   }
   const [whole, fraction = ""] = value.split(".");
   const amount = BigInt(whole) * 1_000_000n + BigInt(fraction.padEnd(6, "0"));
-  if (amount === 0n) throw new RangeError("USDC amounts must be greater than zero.");
+  if (amount === 0n && !allowZero) throw new RangeError("USDC amounts must be greater than zero.");
   return amount;
 }
 
@@ -21,12 +21,13 @@ function utcDay(value) {
   return time;
 }
 
-export function previewDcaPlan({ asset, cadence, amountUsdc, monthlyCapUsdc, startDate, endDate }) {
+export function previewDcaPlan({ asset, cadence, amountUsdc, monthlyCapUsdc, startDate, endDate, availableUsdc }) {
   if (typeof asset !== "string" || !/^[A-Z0-9]{2,12}$/.test(asset) || !Object.hasOwn(intervalDays, cadence)) {
     throw new RangeError("Use a 2–12 character asset ticker and select a cadence.");
   }
   const amount = usdcAmount(amountUsdc);
   const cap = usdcAmount(monthlyCapUsdc);
+  const balance = availableUsdc == null || availableUsdc === "" ? null : usdcAmount(availableUsdc, true);
   const start = utcDay(startDate);
   const end = utcDay(endDate);
   if (end < start || end - start > 365 * dayMs) {
@@ -50,19 +51,47 @@ export function previewDcaPlan({ asset, cadence, amountUsdc, monthlyCapUsdc, sta
     schema,
     asset, cadence, startDate, endDate,
     amountMicroUsdc: String(amount), monthlyCapMicroUsdc: String(cap),
-    totalPlannedMicroUsdc: String(total), schedule
+    totalPlannedMicroUsdc: String(total), schedule,
+    ...(balance === null ? {} : { availableMicroUsdc: String(balance) })
   };
 }
 
 export function readDcaPlanInputs(saved) {
   if (saved?.schema !== schema) throw Error("Unknown DCA plan format.");
-  const decimal = (value) => {
-    if (typeof value !== "string" || !/^[1-9][0-9]{0,12}$/.test(value)) {
+  const decimal = (value, allowZero = false) => {
+    if (typeof value !== "string" || (!/^[1-9][0-9]{0,12}$/.test(value) && !(allowZero && value === "0"))) {
       throw Error("Invalid saved USDC amount.");
     }
     const digits = value.padStart(7, "0");
     return `${digits.slice(0, -6)}.${digits.slice(-6)}`;
   };
   const { asset, cadence, startDate, endDate, amountMicroUsdc, monthlyCapMicroUsdc } = saved;
-  return { asset, cadence, startDate, endDate, amountUsdc: decimal(amountMicroUsdc), monthlyCapUsdc: decimal(monthlyCapMicroUsdc) };
+  return {
+    asset, cadence, startDate, endDate,
+    amountUsdc: decimal(amountMicroUsdc), monthlyCapUsdc: decimal(monthlyCapMicroUsdc),
+    ...(Object.hasOwn(saved, "availableMicroUsdc") ? { availableUsdc: decimal(saved.availableMicroUsdc, true) } : {})
+  };
+}
+
+export function summarizeDcaPlan(plan, today = new Date().toISOString().slice(0, 10)) {
+  const months = new Map();
+  let planned = 0;
+  for (const row of plan.schedule) {
+    const month = row.date.slice(0, 7);
+    const amount = BigInt(row.plannedMicroUsdc);
+    months.set(month, (months.get(month) ?? 0n) + amount);
+    if (row.status === "PREVIEWED") planned++;
+  }
+  const total = BigInt(plan.totalPlannedMicroUsdc);
+  const balance = plan.availableMicroUsdc === undefined ? null : BigInt(plan.availableMicroUsdc);
+  return {
+    validity: today < plan.startDate ? "upcoming" : today > plan.endDate ? "ended" : "within date window",
+    planned, skipped: plan.schedule.length - planned, months,
+    shortfall: balance === null ? null : balance < total ? total - balance : 0n
+  };
+}
+
+export function dcaScheduleCsv(plan) {
+  const rows = plan.schedule.map(row => [row.date, row.status, row.plannedMicroUsdc].join(","));
+  return ["utc_date,status,planned_micro_usdc", ...rows].join("\r\n") + "\r\n";
 }
