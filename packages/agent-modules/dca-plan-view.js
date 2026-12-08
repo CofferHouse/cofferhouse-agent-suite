@@ -1,4 +1,4 @@
-import { previewDcaPlan, readDcaPlanInputs, summarizeDcaPlan, dcaScheduleCsv } from "./dca-plan.js";
+import { previewDcaPlan, readDcaPlanInputs, summarizeDcaPlan, dcaScheduleCsv, dcaFundingSchedule } from "./dca-plan.js";
 
 let draft = {};
 let plan;
@@ -72,9 +72,14 @@ export function mountDcaPlan() {
       item.textContent = `${month}: ${formatUsdc(amount)} / ${formatUsdc(plan.monthlyCapMicroUsdc)} USDC planned.`;
       months.append(item);
     }
-    for (const row of plan.schedule) {
+    for (const row of dcaFundingSchedule(plan)) {
       const item = document.createElement("li");
       item.textContent = `${row.date}: ${row.status === "PREVIEWED" ? formatUsdc(row.plannedMicroUsdc) + " USDC" : "Skipped due to monthly cap"}`;
+      if (row.status === "PREVIEWED") {
+        if (plan.feeMicroUsdc !== undefined) item.textContent += ` · ${formatUsdc(row.cost)} USDC with fee`;
+        if (row.funding === "COVERED") item.textContent += " · Covered by entered balance";
+        if (row.funding === "INSUFFICIENT_BALANCE") item.textContent += " · Insufficient entered balance";
+      }
       schedule.append(item);
     }
   };

@@ -100,7 +100,28 @@ export function summarizeDcaPlan(plan, today = new Date().toISOString().slice(0,
   };
 }
 
+export function dcaFundingSchedule(plan) {
+  const fee = BigInt(plan.feeMicroUsdc ?? "0");
+  const balance = plan.availableMicroUsdc === undefined ? null : BigInt(plan.availableMicroUsdc);
+  let cumulativeCost = 0n;
+  return plan.schedule.map(row => {
+    const planned = row.status === "PREVIEWED";
+    const estimatedFee = planned ? fee : 0n;
+    const cost = BigInt(row.plannedMicroUsdc) + estimatedFee;
+    cumulativeCost += cost;
+    let funding = "NOT_APPLICABLE";
+    if (planned) {
+      funding = "BALANCE_UNKNOWN";
+      if (balance !== null) funding = cumulativeCost <= balance ? "COVERED" : "INSUFFICIENT_BALANCE";
+    }
+    return { ...row, estimatedFee, cost, cumulativeCost, funding };
+  });
+}
+
 export function dcaScheduleCsv(plan) {
-  const rows = plan.schedule.map(row => [row.date, row.status, row.plannedMicroUsdc].join(","));
-  return ["utc_date,status,planned_micro_usdc", ...rows].join("\r\n") + "\r\n";
+  const rows = dcaFundingSchedule(plan).map(row => [
+    row.date, row.status, row.plannedMicroUsdc, row.estimatedFee, row.cost, row.cumulativeCost, row.funding
+  ].join(","));
+  const header = "utc_date,status,planned_micro_usdc,estimated_fee_micro_usdc,total_micro_usdc,cumulative_micro_usdc,funding";
+  return [header, ...rows].join("\r\n") + "\r\n";
 }
