@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { previewDcaPlan, readDcaPlanInputs, summarizeDcaPlan, dcaScheduleCsv } from "../packages/agent-modules/dca-plan.js";
+import { previewDcaPlan, readDcaPlanInputs, summarizeDcaPlan, dcaScheduleCsv, dcaFundingSchedule } from "../packages/agent-modules/dca-plan.js";
 
 const inputs = {
   asset: "ETH", cadence: "daily", amountUsdc: "0.100001", monthlyCapUsdc: "0.200002",
@@ -40,7 +40,7 @@ test("DCA review summarizes UTC dates, monthly usage and exact balance gaps", ()
   assert.deepEqual([...summary.months], [["2028-02", 200002n], ["2028-03", 100001n]]);
   assert.deepEqual([summary.planned, summary.skipped, summary.shortfall], [3, 1, 300003n]);
   assert.deepEqual(previewDcaPlan(readDcaPlanInputs(plan)), plan);
-  assert.match(dcaScheduleCsv(plan), /2028-02-29,SKIPPED_MONTHLY_CAP,0\r\n/);
+  assert.match(dcaScheduleCsv(plan), /2028-02-29,SKIPPED_MONTHLY_CAP,0,0,0,200002,NOT_APPLICABLE\r\n/);
   assert.throws(() => previewDcaPlan({ ...inputs, availableUsdc: "-1" }), /USDC amounts/);
 });
 
@@ -53,4 +53,16 @@ test("optional fees affect funding without consuming the principal cap", () => {
   assert.equal(result.shortfall, 100003n);
   assert.equal(result.covered, 2);
   assert.deepEqual(previewDcaPlan(readDcaPlanInputs(plan)), plan);
+});
+
+test("DCA funding schedule respects chronological coverage, skips and fees", () => {
+  const plan = previewDcaPlan({ ...inputs, feeUsdc: "0.000002", availableUsdc: "0.100003" });
+  assert.deepEqual(dcaFundingSchedule(plan).map(row => [row.cost, row.cumulativeCost, row.funding]), [
+    [100003n, 100003n, "COVERED"],
+    [100003n, 200006n, "INSUFFICIENT_BALANCE"],
+    [0n, 200006n, "NOT_APPLICABLE"],
+    [100003n, 300009n, "INSUFFICIENT_BALANCE"]
+  ]);
+  assert.match(dcaScheduleCsv(plan), /2028-03-01,PREVIEWED,100001,2,100003,300009,INSUFFICIENT_BALANCE/);
+  assert.equal(dcaFundingSchedule(previewDcaPlan(inputs))[0].funding, "BALANCE_UNKNOWN");
 });
