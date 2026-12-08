@@ -21,13 +21,14 @@ function utcDay(value) {
   return time;
 }
 
-export function previewDcaPlan({ asset, cadence, amountUsdc, monthlyCapUsdc, startDate, endDate, availableUsdc }) {
+export function previewDcaPlan({ asset, cadence, amountUsdc, monthlyCapUsdc, startDate, endDate, availableUsdc, feeUsdc }) {
   if (typeof asset !== "string" || !/^[A-Z0-9]{2,12}$/.test(asset) || !Object.hasOwn(intervalDays, cadence)) {
     throw new RangeError("Use a 2–12 character asset ticker and select a cadence.");
   }
   const amount = usdcAmount(amountUsdc);
   const cap = usdcAmount(monthlyCapUsdc);
   const balance = availableUsdc == null || availableUsdc === "" ? null : usdcAmount(availableUsdc, true);
+  const fee = feeUsdc == null || feeUsdc === "" ? null : usdcAmount(feeUsdc, true);
   const start = utcDay(startDate);
   const end = utcDay(endDate);
   if (end < start || end - start > 365 * dayMs) {
@@ -52,6 +53,7 @@ export function previewDcaPlan({ asset, cadence, amountUsdc, monthlyCapUsdc, sta
     asset, cadence, startDate, endDate,
     amountMicroUsdc: String(amount), monthlyCapMicroUsdc: String(cap),
     totalPlannedMicroUsdc: String(total), schedule,
+    ...(fee === null ? {} : { feeMicroUsdc: String(fee) }),
     ...(balance === null ? {} : { availableMicroUsdc: String(balance) })
   };
 }
@@ -69,6 +71,7 @@ export function readDcaPlanInputs(saved) {
   return {
     asset, cadence, startDate, endDate,
     amountUsdc: decimal(amountMicroUsdc), monthlyCapUsdc: decimal(monthlyCapMicroUsdc),
+    ...(Object.hasOwn(saved, "feeMicroUsdc") ? { feeUsdc: decimal(saved.feeMicroUsdc, true) } : {}),
     ...(Object.hasOwn(saved, "availableMicroUsdc") ? { availableUsdc: decimal(saved.availableMicroUsdc, true) } : {})
   };
 }
@@ -84,10 +87,16 @@ export function summarizeDcaPlan(plan, today = new Date().toISOString().slice(0,
   }
   const total = BigInt(plan.totalPlannedMicroUsdc);
   const balance = plan.availableMicroUsdc === undefined ? null : BigInt(plan.availableMicroUsdc);
+  const fee = BigInt(plan.feeMicroUsdc ?? "0");
+  const fees = fee * BigInt(planned);
+  const totalWithFees = total + fees;
+  const perPurchase = BigInt(plan.amountMicroUsdc) + fee;
   return {
+    fees, totalWithFees,
+    covered: balance === null ? null : Number(balance / perPurchase < BigInt(planned) ? balance / perPurchase : BigInt(planned)),
     validity: today < plan.startDate ? "upcoming" : today > plan.endDate ? "ended" : "within date window",
     planned, skipped: plan.schedule.length - planned, months,
-    shortfall: balance === null ? null : balance < total ? total - balance : 0n
+    shortfall: balance === null ? null : balance < totalWithFees ? totalWithFees - balance : 0n
   };
 }
 
