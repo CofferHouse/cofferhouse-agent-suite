@@ -1,4 +1,4 @@
-import { previewDcaPlan, readDcaPlanInputs, summarizeDcaPlan, dcaScheduleCsv, dcaFundingSchedule } from "./dca-plan.js";
+import { previewDcaPlan, readDcaPlanInputs, summarizeDcaPlan, dcaScheduleCsv, dcaFundingSchedule, dcaMonthlyCosts } from "./dca-plan.js";
 
 let draft = {};
 let plan;
@@ -67,12 +67,19 @@ export function mountDcaPlan() {
     if (summary.covered !== null) {
       status.textContent += ` Entered balance covers ${summary.covered} of ${summary.planned} planned purchases.`;
     }
-    for (const [month, amount] of summary.months) {
+    const fundingRows = dcaFundingSchedule(plan);
+    for (const [month, costs] of dcaMonthlyCosts(fundingRows)) {
       const item = document.createElement("li");
-      item.textContent = `${month}: ${formatUsdc(amount)} / ${formatUsdc(plan.monthlyCapMicroUsdc)} USDC planned.`;
+      item.textContent = `${month}: ${formatUsdc(costs.principal)} / ${formatUsdc(plan.monthlyCapMicroUsdc)} USDC planned.`;
+      if (plan.feeMicroUsdc !== undefined) {
+        item.textContent += ` Estimated fees: ${formatUsdc(costs.fees)} USDC. Monthly total: ${formatUsdc(costs.total)} USDC.`;
+      }
+      if (costs.coveredCost !== null) {
+        item.textContent += ` Covered by entered balance: ${formatUsdc(costs.coveredCost)} USDC.`;
+      }
       months.append(item);
     }
-    for (const row of dcaFundingSchedule(plan)) {
+    for (const row of fundingRows) {
       const item = document.createElement("li");
       item.textContent = `${row.date}: ${row.status === "PREVIEWED" ? formatUsdc(row.plannedMicroUsdc) + " USDC" : "Skipped due to monthly cap"}`;
       if (row.status === "PREVIEWED") {

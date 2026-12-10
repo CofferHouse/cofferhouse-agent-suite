@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { previewDcaPlan, readDcaPlanInputs, summarizeDcaPlan, dcaScheduleCsv, dcaFundingSchedule } from "../packages/agent-modules/dca-plan.js";
+import { previewDcaPlan, readDcaPlanInputs, summarizeDcaPlan, dcaScheduleCsv, dcaFundingSchedule, dcaMonthlyCosts } from "../packages/agent-modules/dca-plan.js";
 
 const inputs = {
   asset: "ETH", cadence: "daily", amountUsdc: "0.100001", monthlyCapUsdc: "0.200002",
@@ -65,4 +65,15 @@ test("DCA funding schedule respects chronological coverage, skips and fees", () 
   ]);
   assert.match(dcaScheduleCsv(plan), /2028-03-01,PREVIEWED,100001,2,100003,300009,INSUFFICIENT_BALANCE/);
   assert.equal(dcaFundingSchedule(previewDcaPlan(inputs))[0].funding, "BALANCE_UNKNOWN");
+});
+
+test("monthly DCA totals separate fees and carry funding across months", () => {
+  const plan = previewDcaPlan({ ...inputs, feeUsdc: "0.000002", availableUsdc: "0.200006" });
+  const months = dcaMonthlyCosts(dcaFundingSchedule(plan));
+  assert.deepEqual([...months], [
+    ["2028-02", { principal: 200002n, fees: 4n, total: 200006n, coveredCost: 200006n }],
+    ["2028-03", { principal: 100001n, fees: 2n, total: 100003n, coveredCost: 0n }]
+  ]);
+  const unknown = dcaMonthlyCosts(dcaFundingSchedule(previewDcaPlan(inputs)));
+  assert.equal(unknown.get("2028-02").coveredCost, null);
 });
