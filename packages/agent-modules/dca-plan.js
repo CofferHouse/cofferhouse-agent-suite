@@ -141,3 +141,12 @@ export function dcaScheduleCsv(plan) {
   const header = "utc_date,status,planned_micro_usdc,estimated_fee_micro_usdc,total_micro_usdc,cumulative_micro_usdc,funding";
   return [header, ...rows].join("\r\n") + "\r\n";
 }
+
+export function dcaMonthlyCsv(plan) {
+  const months = dcaMonthlyCosts(dcaFundingSchedule(plan));
+  const rows = [...months].map(([month, costs]) => [
+    month, costs.principal, plan.monthlyCapMicroUsdc, costs.fees, costs.total, costs.coveredCost ?? ""
+  ].join(","));
+  const header = "utc_month,planned_micro_usdc,cap_micro_usdc,estimated_fee_micro_usdc,total_micro_usdc,covered_micro_usdc";
+  return [header, ...rows].join("\r\n") + "\r\n";
+}

@@ -1,4 +1,4 @@
-import { previewDcaPlan, readDcaPlanInputs, summarizeDcaPlan, dcaScheduleCsv, dcaFundingSchedule, dcaMonthlyCosts } from "./dca-plan.js";
+import { previewDcaPlan, readDcaPlanInputs, summarizeDcaPlan, dcaScheduleCsv, dcaFundingSchedule, dcaMonthlyCosts, dcaMonthlyCsv } from "./dca-plan.js";
 
 let draft = {};
 let plan;
@@ -21,6 +21,7 @@ export function dcaPlanHtml() {
       <button type="reset">Clear preview</button>
       <button type="button" data-dca-download disabled>Download JSON</button>
       <button type="button" data-dca-csv disabled>Download CSV</button>
+      <button type="button" data-dca-monthly-csv disabled>Download monthly CSV</button>
     </form>
     <label>Open a saved plan <input type="file" accept=".json,application/json" data-dca-import></label>
     <p data-dca-import-status role="status"></p>
@@ -42,6 +43,7 @@ export function mountDcaPlan() {
   const schedule = document.querySelector("[data-dca-schedule]");
   const download = form.querySelector("[data-dca-download]");
   const csv = form.querySelector("[data-dca-csv]");
+  const monthlyCsv = form.querySelector("[data-dca-monthly-csv]");
   const months = document.querySelector("[data-dca-months]");
   const details = form.closest("details");
   details.addEventListener("toggle", () => { expanded = details.open; });
@@ -53,6 +55,7 @@ export function mountDcaPlan() {
     schedule.replaceChildren();
     months.replaceChildren();
     csv.disabled = !plan;
+    monthlyCsv.disabled = !plan;
     download.disabled = !plan;
     status.textContent = errorMessage;
     if (!plan) return;
@@ -156,5 +159,8 @@ export function mountDcaPlan() {
   });
   csv.addEventListener("click", () => {
     if (plan) saveFile(dcaScheduleCsv(plan), "text/csv", "cofferhouse-dca-schedule.csv");
+  });
+  monthlyCsv.addEventListener("click", () => {
+    if (plan) saveFile(dcaMonthlyCsv(plan), "text/csv", "cofferhouse-dca-monthly.csv");
   });
 }
