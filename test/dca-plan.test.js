@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { previewDcaPlan, readDcaPlanInputs, summarizeDcaPlan, dcaScheduleCsv, dcaFundingSchedule, dcaMonthlyCosts } from "../packages/agent-modules/dca-plan.js";
+import { previewDcaPlan, readDcaPlanInputs, summarizeDcaPlan, dcaScheduleCsv, dcaFundingSchedule, dcaMonthlyCosts, dcaMonthlyCsv } from "../packages/agent-modules/dca-plan.js";
 
 const inputs = {
   asset: "ETH", cadence: "daily", amountUsdc: "0.100001", monthlyCapUsdc: "0.200002",
@@ -76,4 +76,11 @@ test("monthly DCA totals separate fees and carry funding across months", () => {
   ]);
   const unknown = dcaMonthlyCosts(dcaFundingSchedule(previewDcaPlan(inputs)));
   assert.equal(unknown.get("2028-02").coveredCost, null);
+});
+
+test("monthly CSV exports exact micro-USDC amounts and distinguishes unknown coverage from zero", () => {
+  const funded = previewDcaPlan({ ...inputs, feeUsdc: "0.000002", availableUsdc: "0.200006" });
+  assert.match(dcaMonthlyCsv(funded), /2028-02,200002,200002,4,200006,200006\r\n/);
+  assert.match(dcaMonthlyCsv(funded), /2028-03,100001,200002,2,100003,0\r\n/);
+  assert.match(dcaMonthlyCsv(previewDcaPlan(inputs)), /2028-02,200002,200002,0,200002,\r\n/);
 });
