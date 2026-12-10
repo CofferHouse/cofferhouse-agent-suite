@@ -118,6 +118,22 @@ export function dcaFundingSchedule(plan) {
   });
 }
 
+export function dcaMonthlyCosts(rows) {
+  const months = new Map();
+  for (const row of rows) {
+    const month = row.date.slice(0, 7);
+    if (!months.has(month)) months.set(month, { principal: 0n, fees: 0n, total: 0n, coveredCost: null });
+    const totals = months.get(month);
+    totals.principal += BigInt(row.plannedMicroUsdc);
+    totals.fees += row.estimatedFee;
+    totals.total += row.cost;
+    if (row.funding === "COVERED" || row.funding === "INSUFFICIENT_BALANCE") {
+      totals.coveredCost = (totals.coveredCost ?? 0n) + (row.funding === "COVERED" ? row.cost : 0n);
+    }
+  }
+  return months;
+}
+
 export function dcaScheduleCsv(plan) {
   const rows = dcaFundingSchedule(plan).map(row => [
     row.date, row.status, row.plannedMicroUsdc, row.estimatedFee, row.cost, row.cumulativeCost, row.funding
