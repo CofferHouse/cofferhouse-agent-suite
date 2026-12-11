@@ -963,6 +963,37 @@ try {
     });
     await page.getByText("Saved plan opened and schedule recalculated.").waitFor();
     assert.match(await page.locator("[data-dca-schedule]").innerText(), /Skipped due to monthly cap/);
+    const dcaImport = page.locator("[data-dca-import]");
+    const dcaImportStatus = page.locator("[data-dca-import-status]");
+    await dcaImport.setInputFiles({
+      name: "invalid-plan.json", mimeType: "application/json", buffer: Buffer.from("{")
+    });
+    await page.getByText("Could not open this file as a CofferHouse DCA plan.").waitFor();
+    assert.equal(await dca.getByRole("button", { name: "Download JSON" }).isEnabled(), true);
+    await dca.locator('[name="asset"]').fill("SOL");
+    assert.equal(await dcaImportStatus.innerText(), "");
+
+    await page.evaluate(() => {
+      const originalText = File.prototype.text;
+      File.prototype.text = function () {
+        File.prototype.text = originalText;
+        return new Promise((resolve, reject) => {
+          window.rejectDcaImport = () => reject(new Error("Simulated read failure"));
+        });
+      };
+    });
+    await dcaImport.setInputFiles({
+      name: "unreadable.json", mimeType: "application/json", buffer: Buffer.from("{}")
+    });
+    await page.waitForFunction(() => typeof window.rejectDcaImport === "function");
+    await dca.locator('[name="asset"]').fill("BTC");
+    await page.evaluate(async () => {
+      window.rejectDcaImport();
+      delete window.rejectDcaImport;
+      await new Promise(resolve => queueMicrotask(resolve));
+    });
+    assert.equal(await dcaImportStatus.innerText(), "");
+    assert.equal(await dca.locator('[name="asset"]').inputValue(), "BTC");
     results.push({ viewport, gateway: "PASS", vaultExposure: "PASS", languages: 5, languagePersistence: "PASS", dcaMonthlyCsv: "PASS", evidenceDownloads: "PASS", unavailableSources: "PASS", walletChangeDuringRequest: "PASS", walletAccountNetworkDisconnect: "PASS", horizontalOverflow: false });
     await context.close();
   }
