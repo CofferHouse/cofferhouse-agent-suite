@@ -1,6 +1,7 @@
 import { escapeHtml } from '../shared/index.js';
-import { isArcChain } from '../market-schema/index.js';
+import { ARC_CHAIN_ID } from '../market-schema/index.js';
 
+const arcChainHex = `0x${ARC_CHAIN_ID.toString(16)}`;
 const nativeUnitsPerMicroUsdc = 1_000_000_000_000n;
 
 export function arcSpendableMicroUsdc(nativeBalance, reserveMicroUsdc) {
@@ -38,14 +39,14 @@ function mountArcGasReserve(root, address, provider) {
     const reserve = BigInt(whole) * 1_000_000n + BigInt(fraction.padEnd(6, '0'));
     output.textContent = 'Reading the Arc USDC balance…';
     try {
-      if (!isArcChain(await provider.request({ method: 'eth_chainId' }))) {
+      if (await provider.request({ method: 'eth_chainId' }) !== arcChainHex) {
         if (current()) output.textContent = 'Switch your wallet to Arc mainnet to check this balance.';
         return;
       }
       const raw = await provider.request({ method: 'eth_getBalance', params: [address, 'latest'] });
       const chain = await provider.request({ method: 'eth_chainId' });
       if (!current()) return;
-      if (!isArcChain(chain) || typeof raw !== 'string' || !/^0x[0-9a-f]{1,64}$/i.test(raw)) {
+      if (chain !== arcChainHex || typeof raw !== 'string' || !/^0x[0-9a-f]{1,64}$/i.test(raw)) {
         throw new Error('Invalid Arc balance response.');
       }
       const balance = BigInt(raw);

@@ -1,10 +1,43 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { arcSpendableMicroUsdc } from '../packages/agent-modules/arc-portfolio-view.js';
+import { arcSpendableMicroUsdc, mountArcPortfolio } from '../packages/agent-modules/arc-portfolio-view.js';
 
 test('Arc gas reserve is subtracted from the native USDC balance before rounding', () => {
   const balance = 10_000_000_999_999_999_999n;
   assert.equal(arcSpendableMicroUsdc(balance, 250_001n), 9_749_999n);
   assert.equal(arcSpendableMicroUsdc(999_999_999_999n, 1n), 0n);
   assert.equal(arcSpendableMicroUsdc(1_000_000_000_000n, 1n), 0n);
+});
+
+test('Holder Center reads the native balance on Arc through wallet RPC', async () => {
+  const address = '0x' + '1'.repeat(40);
+  const listeners = new Map();
+  const output = { textContent: '' };
+  const form = {
+    isConnected: true,
+    querySelector: () => output,
+    elements: { namedItem: () => ({ value: '0.25' }) },
+    addEventListener: (event, listener) => listeners.set(event, listener),
+  };
+  const rpcCalls = [];
+  let chain = '0x13b2';
+  const provider = {
+    async request(args) {
+      rpcCalls.push(args);
+      return args.method === 'eth_chainId' ? chain : '0x8ac7230489e80000';
+    },
+  };
+  mountArcPortfolio({ querySelector: selector => selector === '.arc-gas-reserve' ? form : null }, {}, { address, provider });
+  await listeners.get('submit')({ preventDefault() {} });
+  assert.deepEqual(rpcCalls, [
+    { method: 'eth_chainId' },
+    { method: 'eth_getBalance', params: [address, 'latest'] },
+    { method: 'eth_chainId' },
+  ]);
+  assert.match(output.textContent, /Available after reserve: 9\.750000 USDC/);
+  chain = '0x1';
+  rpcCalls.length = 0;
+  await listeners.get('submit')({ preventDefault() {} });
+  assert.deepEqual(rpcCalls, [{ method: 'eth_chainId' }]);
+  assert.match(output.textContent, /Switch your wallet to Arc mainnet/);
 });
