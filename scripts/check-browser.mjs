@@ -927,6 +927,15 @@ try {
     assert.equal(await dca.locator('[name="asset"]').inputValue(), "ETH");
     assert.match(await page.locator("[data-dca-schedule]").innerText(), /Skipped due to monthly cap/);
     assert.equal(await dca.getByRole("button", { name: "Download JSON" }).isEnabled(), true);
+    await page.locator("#holder-language").selectOption("es");
+    assert.match(await page.locator("[data-dca-status]").innerText(), /Se prevén 10 USDC para ETH/);
+    assert.match(await page.locator("[data-dca-months]").innerText(), /2027-01: 10 \/ 15 USDC previstos/);
+    assert.match(await page.locator("[data-dca-schedule]").innerText(), /Omitida por el tope mensual/);
+    await dca.locator('[name="amountUsdc"]').fill("0");
+    await dca.getByRole("button", { name: "Previsualizar plan" }).click();
+    assert.equal(await page.locator("[data-dca-status]").innerText(), "Los importes en USDC deben ser mayores que cero.");
+    await page.locator("#holder-language").selectOption("en");
+    assert.equal(await page.locator("[data-dca-status]").innerText(), "USDC amounts must be greater than zero.");
     await dca.locator('[name="monthlyCapUsdc"]').fill("20");
     assert.equal(await dca.getByRole("button", { name: "Download JSON" }).isEnabled(), false);
     await dca.getByRole("button", { name: "Clear preview" }).click();
