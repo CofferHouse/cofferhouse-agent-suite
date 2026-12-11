@@ -908,9 +908,12 @@ try {
     await page.locator('.suite-tab[data-view="bots"]').click();
     const dca = page.locator("#dca-plan-form");
     await page.getByText("DCA schedule preview", { exact: true }).click();
+    const monthlyCsv = dca.getByRole("button", { name: "Download monthly CSV", exact: true });
+    assert.equal(await monthlyCsv.isEnabled(), false);
     for (const [name, value] of Object.entries({
       asset: "ETH", amountUsdc: "10", monthlyCapUsdc: "15",
-      startDate: "2027-01-01", endDate: "2027-01-02"
+      feeUsdc: "0.25", availableUsdc: "10.25",
+      startDate: "2027-01-30", endDate: "2027-02-01"
     })) await dca.locator(`[name="${name}"]`).fill(value);
     await dca.getByRole("button", { name: "Preview plan" }).click();
     await page.locator('.suite-tab[data-view="hub"]').click();
@@ -918,7 +921,19 @@ try {
     assert.equal(await dca.locator('[name="asset"]').inputValue(), "ETH");
     assert.match(await page.locator("[data-dca-schedule]").innerText(), /Skipped due to monthly cap/);
     assert.equal(await dca.getByRole("button", { name: "Download JSON" }).isEnabled(), true);
+    const [monthlyDownload] = await Promise.all([
+      page.waitForEvent("download", { timeout: 10_000 }),
+      monthlyCsv.click()
+    ]);
+    assert.equal(monthlyDownload.suggestedFilename(), "cofferhouse-dca-monthly.csv");
+    assert.equal(await readFile(await monthlyDownload.path(), "utf8"), [
+      "utc_month,planned_micro_usdc,cap_micro_usdc,estimated_fee_micro_usdc,total_micro_usdc,covered_micro_usdc",
+      "2027-01,10000000,15000000,250000,10250000,10250000",
+      "2027-02,10000000,15000000,250000,10250000,0",
+      ""
+    ].join("\r\n"));
     await dca.locator('[name="monthlyCapUsdc"]').fill("20");
+    assert.equal(await monthlyCsv.isEnabled(), false);
     assert.equal(await dca.getByRole("button", { name: "Download JSON" }).isEnabled(), false);
     await dca.getByRole("button", { name: "Clear preview" }).click();
     assert.equal(await dca.locator('[name="asset"]').inputValue(), "");
@@ -931,7 +946,7 @@ try {
     });
     await page.getByText("Saved plan opened and schedule recalculated.").waitFor();
     assert.match(await page.locator("[data-dca-schedule]").innerText(), /Skipped due to monthly cap/);
-    results.push({ viewport, gateway: "PASS", vaultExposure: "PASS", languages: 5, languagePersistence: "PASS", evidenceDownloads: "PASS", unavailableSources: "PASS", walletChangeDuringRequest: "PASS", walletAccountNetworkDisconnect: "PASS", horizontalOverflow: false });
+    results.push({ viewport, gateway: "PASS", vaultExposure: "PASS", languages: 5, languagePersistence: "PASS", dcaMonthlyCsv: "PASS", evidenceDownloads: "PASS", unavailableSources: "PASS", walletChangeDuringRequest: "PASS", walletAccountNetworkDisconnect: "PASS", horizontalOverflow: false });
     await context.close();
   }
   assert.deepEqual(errors, [], "Unexpected browser exceptions");
