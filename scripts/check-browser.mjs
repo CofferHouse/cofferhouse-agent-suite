@@ -910,6 +910,7 @@ try {
     const dcaSummary = page.locator(".bot-lab > summary").filter({ hasText: "Vista previa del plan DCA" });
     await dcaSummary.click();
     const monthlyCsv = dca.locator("[data-dca-monthly-csv]");
+    assert.equal(await monthlyCsv.isEnabled(), false);
     for (const [language, label] of [
       ["zh", "下载月度 CSV"], ["ja", "月次 CSV をダウンロード"], ["hi", "मासिक CSV डाउनलोड करें"],
       ["es", "Descargar CSV mensual"], ["en", "Download monthly CSV"]
@@ -919,7 +920,8 @@ try {
     }
     for (const [name, value] of Object.entries({
       asset: "ETH", amountUsdc: "10", monthlyCapUsdc: "15",
-      startDate: "2027-01-01", endDate: "2027-01-02"
+      feeUsdc: "0.25", availableUsdc: "10.25",
+      startDate: "2027-01-30", endDate: "2027-02-01"
     })) await dca.locator(`[name="${name}"]`).fill(value);
     await dca.getByRole("button", { name: "Preview plan" }).click();
     await page.locator('.suite-tab[data-view="hub"]').click();
@@ -928,10 +930,22 @@ try {
     assert.match(await page.locator("[data-dca-schedule]").innerText(), /Skipped due to monthly cap/);
     assert.equal(await dca.getByRole("button", { name: "Download JSON" }).isEnabled(), true);
     await page.locator("#holder-language").selectOption("es");
-    assert.match(await page.locator("[data-dca-status]").innerText(), /Se prevén 10 USDC para ETH/);
+    assert.match(await page.locator("[data-dca-status]").innerText(), /Se prevén 20 USDC para ETH/);
     assert.match(await page.locator("[data-dca-months]").innerText(), /2027-01: 10 \/ 15 USDC previstos/);
     assert.match(await page.locator("[data-dca-schedule]").innerText(), /Omitida por el tope mensual/);
+    const [monthlyDownload] = await Promise.all([
+      page.waitForEvent("download", { timeout: 10_000 }),
+      monthlyCsv.click()
+    ]);
+    assert.equal(monthlyDownload.suggestedFilename(), "cofferhouse-dca-monthly.csv");
+    assert.equal(await readFile(await monthlyDownload.path(), "utf8"), [
+      "utc_month,planned_micro_usdc,cap_micro_usdc,estimated_fee_micro_usdc,total_micro_usdc,covered_micro_usdc",
+      "2027-01,10000000,15000000,250000,10250000,10250000",
+      "2027-02,10000000,15000000,250000,10250000,0",
+      ""
+    ].join("\r\n"));
     await dca.locator('[name="amountUsdc"]').fill("0");
+    assert.equal(await monthlyCsv.isEnabled(), false);
     await dca.getByRole("button", { name: "Previsualizar plan" }).click();
     assert.equal(await page.locator("[data-dca-status]").innerText(), "Los importes en USDC deben ser mayores que cero.");
     await page.locator("#holder-language").selectOption("en");
@@ -949,7 +963,7 @@ try {
     });
     await page.getByText("Saved plan opened and schedule recalculated.").waitFor();
     assert.match(await page.locator("[data-dca-schedule]").innerText(), /Skipped due to monthly cap/);
-    results.push({ viewport, gateway: "PASS", vaultExposure: "PASS", languages: 5, languagePersistence: "PASS", evidenceDownloads: "PASS", unavailableSources: "PASS", walletChangeDuringRequest: "PASS", walletAccountNetworkDisconnect: "PASS", horizontalOverflow: false });
+    results.push({ viewport, gateway: "PASS", vaultExposure: "PASS", languages: 5, languagePersistence: "PASS", dcaMonthlyCsv: "PASS", evidenceDownloads: "PASS", unavailableSources: "PASS", walletChangeDuringRequest: "PASS", walletAccountNetworkDisconnect: "PASS", horizontalOverflow: false });
     await context.close();
   }
   assert.deepEqual(errors, [], "Unexpected browser exceptions");
