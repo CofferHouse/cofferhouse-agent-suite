@@ -1,3 +1,4 @@
+import { dcaTranslations } from "./dca-translations.js";
 import { arcPortfolioTranslations } from "./arc-portfolio-translations.js";
 import { holderTranslations } from './holder-translations.js';
 
@@ -10,7 +11,7 @@ export const holderLanguages = Object.freeze([
 ]);
 export const normalizeLanguage = value => holderLanguages.some(item => item.id === value) ? value : 'en';
 const clean = text => text.replace(/\s+/g, ' ').trim();
-const catalog = new Map([...holderTranslations, ...arcPortfolioTranslations].map(row => [clean(row[0]).toLowerCase(), row]));
+const catalog = new Map([...holderTranslations, ...arcPortfolioTranslations, ...dcaTranslations].map(row => [clean(row[0]).toLowerCase(), row]));
 const templates = holderTranslations.filter(row => /\{(?:n|name|path)\}/.test(row[0])).map(row => {
   const tokens = [];
   const escaped = row[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

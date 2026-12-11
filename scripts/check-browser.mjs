@@ -907,7 +907,16 @@ try {
     assert.equal(await page.locator("#holder-language").inputValue(), "es");
     await page.locator('.suite-tab[data-view="bots"]').click();
     const dca = page.locator("#dca-plan-form");
-    await page.getByText("DCA schedule preview", { exact: true }).click();
+    const dcaSummary = page.locator(".bot-lab > summary").filter({ hasText: "Vista previa del plan DCA" });
+    await dcaSummary.click();
+    const monthlyCsv = dca.locator("[data-dca-monthly-csv]");
+    for (const [language, label] of [
+      ["zh", "下载月度 CSV"], ["ja", "月次 CSV をダウンロード"], ["hi", "मासिक CSV डाउनलोड करें"],
+      ["es", "Descargar CSV mensual"], ["en", "Download monthly CSV"]
+    ]) {
+      await page.locator("#holder-language").selectOption(language);
+      assert.equal(await monthlyCsv.innerText(), label);
+    }
     for (const [name, value] of Object.entries({
       asset: "ETH", amountUsdc: "10", monthlyCapUsdc: "15",
       startDate: "2027-01-01", endDate: "2027-01-02"
