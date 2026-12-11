@@ -63,32 +63,47 @@ export function mountDcaPlan() {
     const balanceStatus = summary.shortfall === null ? "" : summary.shortfall > 0n
       ? ` Entered balance is short by ${formatUsdc(summary.shortfall)} USDC for the full plan.`
       : " Entered balance covers the full estimated plan.";
-    status.textContent = `${formatUsdc(plan.totalPlannedMicroUsdc)} USDC planned for ${plan.asset}. UTC dates: ${summary.validity}. ${summary.planned} planned, ${summary.skipped} skipped.${balanceStatus}`;
+    status.replaceChildren();
+    status.append(
+      `${formatUsdc(plan.totalPlannedMicroUsdc)} USDC planned for ${plan.asset}. `,
+      `UTC dates: ${summary.validity}. `,
+      `${summary.planned} planned, ${summary.skipped} skipped.`
+    );
+    if (balanceStatus) status.append(balanceStatus);
     if (plan.feeMicroUsdc !== undefined) {
-      status.textContent += ` Estimated fees: ${formatUsdc(summary.fees)} USDC. Total with fees: ${formatUsdc(summary.totalWithFees)} USDC.`;
+      status.append(
+        ` Estimated fees: ${formatUsdc(summary.fees)} USDC.`,
+        ` Total with fees: ${formatUsdc(summary.totalWithFees)} USDC.`
+      );
     }
     if (summary.covered !== null) {
-      status.textContent += ` Entered balance covers ${summary.covered} of ${summary.planned} planned purchases.`;
+      status.append(` Entered balance covers ${summary.covered} of ${summary.planned} planned purchases.`);
     }
     const fundingRows = dcaFundingSchedule(plan);
     for (const [month, costs] of dcaMonthlyCosts(fundingRows)) {
       const item = document.createElement("li");
-      item.textContent = `${month}: ${formatUsdc(costs.principal)} / ${formatUsdc(plan.monthlyCapMicroUsdc)} USDC planned.`;
+      item.append(`${month}: ${formatUsdc(costs.principal)} / ${formatUsdc(plan.monthlyCapMicroUsdc)} USDC planned.`);
       if (plan.feeMicroUsdc !== undefined) {
-        item.textContent += ` Estimated fees: ${formatUsdc(costs.fees)} USDC. Monthly total: ${formatUsdc(costs.total)} USDC.`;
+        item.append(
+          ` Estimated fees: ${formatUsdc(costs.fees)} USDC.`,
+          ` Monthly total: ${formatUsdc(costs.total)} USDC.`
+        );
       }
       if (costs.coveredCost !== null) {
-        item.textContent += ` Covered by entered balance: ${formatUsdc(costs.coveredCost)} USDC.`;
+        item.append(` Covered by entered balance: ${formatUsdc(costs.coveredCost)} USDC.`);
       }
       months.append(item);
     }
     for (const row of fundingRows) {
       const item = document.createElement("li");
-      item.textContent = `${row.date}: ${row.status === "PREVIEWED" ? formatUsdc(row.plannedMicroUsdc) + " USDC" : "Skipped due to monthly cap"}`;
+      item.append(`${row.date}: `);
       if (row.status === "PREVIEWED") {
-        if (plan.feeMicroUsdc !== undefined) item.textContent += ` · ${formatUsdc(row.cost)} USDC with fee`;
-        if (row.funding === "COVERED") item.textContent += " · Covered by entered balance";
-        if (row.funding === "INSUFFICIENT_BALANCE") item.textContent += " · Insufficient entered balance";
+        item.append(`${formatUsdc(row.plannedMicroUsdc)} USDC`);
+        if (plan.feeMicroUsdc !== undefined) item.append(" · ", `${formatUsdc(row.cost)} USDC with fee`);
+        if (row.funding === "COVERED") item.append(" · ", "Covered by entered balance");
+        if (row.funding === "INSUFFICIENT_BALANCE") item.append(" · ", "Insufficient entered balance");
+      } else {
+        item.append("Skipped due to monthly cap");
       }
       schedule.append(item);
     }
