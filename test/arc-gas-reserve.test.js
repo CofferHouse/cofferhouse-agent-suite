@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { translateHolderText } from '../packages/ui/holder-i18n.js';
 import { arcSpendableMicroUsdc, mountArcPortfolio } from '../packages/agent-modules/arc-portfolio-view.js';
 
 test('Arc gas reserve is subtracted from the native USDC balance before rounding', () => {
@@ -40,4 +41,14 @@ test('Holder Center reads the native balance on Arc through wallet RPC', async (
   await listeners.get('submit')({ preventDefault() {} });
   assert.deepEqual(rpcCalls, [{ method: 'eth_chainId' }]);
   assert.match(output.textContent, /Switch your wallet to Arc mainnet/);
+});
+
+test('Arc reserve feedback is translated without changing the amounts', () => {
+  const result = 'Arc balance: 10.000000 USDC. Gas reserve: 0.250000 USDC. Available after reserve: 9.750000 USDC.';
+  assert.equal(translateHolderText(result, 'es'), 'Saldo en Arc: 10.000000 USDC. Reserva para gas: 0.250000 USDC. Disponible después de la reserva: 9.750000 USDC.');
+  for (const language of ['zh', 'ja', 'hi']) {
+    const translated = translateHolderText(result, language);
+    assert.notEqual(translated, result);
+    assert.deepEqual(translated.match(/\d+\.\d+/g), ['10.000000', '0.250000', '9.750000']);
+  }
 });
