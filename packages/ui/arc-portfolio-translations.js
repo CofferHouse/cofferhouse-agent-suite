@@ -30,4 +30,5 @@ export const arcPortfolioTranslations = [
   ["Arc balance: {n} USDC.","Arc 余额：{n} USDC。","Arc の残高：{n} USDC。","Arc का शेष: {n} USDC।","Saldo en Arc: {n} USDC."],
   ["Gas reserve: {n} USDC.","Gas 预留：{n} USDC。","ガス代の確保額：{n} USDC。","गैस के लिए आरक्षित: {n} USDC।","Reserva para gas: {n} USDC."],
   ["Available after reserve: {n} USDC.","扣除预留后可用：{n} USDC。","確保後に使える額：{n} USDC。","आरक्षित राशि के बाद उपलब्ध: {n} USDC।","Disponible después de la reserva: {n} USDC."],
+  ["Missing for gas reserve: {n} USDC.", "Gas 预留还差 {n} USDC。", "ガス代の確保に {n} USDC 不足しています。", "गैस के लिए आरक्षित राशि में {n} USDC की कमी है।", "Faltan {n} USDC para cubrir la reserva de gas."],
 ];
