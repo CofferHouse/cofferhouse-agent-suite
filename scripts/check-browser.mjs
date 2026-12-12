@@ -68,10 +68,13 @@ try {
       const handlers = new Map();
       window.__qaWalletCalls = [];
       window.ethereum = {
-        request: async ({ method }) => {
+        request: async ({ method, params }) => {
           window.__qaWalletCalls.push(method);
           if (method === "eth_accounts" || method === "eth_requestAccounts") return activeAccount ? [activeAccount] : [];
           if (method === "eth_chainId") return activeChain;
+          if (method === "eth_getBalance" && activeChain === "0x13b2" && params?.[0] === activeAccount && params[1] === "latest") {
+            return "0x8ac7230489e80000";
+          }
           throw new Error(`Unexpected wallet method: ${method}`);
         },
         on(event, callback) { if (!handlers.has(event)) handlers.set(event, new Set()); handlers.get(event).add(callback); },
@@ -519,6 +522,18 @@ try {
     assert.equal(portfolioReads, 1);
     assert.match(await portfolio.innerText(), /Morpho/);
     assert.match(await portfolio.innerText(), /Partial results from the first page/);
+    const gasForm = portfolio.locator(".arc-gas-reserve");
+    await portfolio.getByText("USDC available after gas reserve", { exact: true }).click();
+    await gasForm.locator('[name="reserve"]').fill("0.25");
+    await gasForm.getByRole("button", { name: "Check Arc balance" }).click();
+    await gasForm.getByText(/Available after reserve: 9\.750000 USDC/).waitFor();
+    await page.locator("#holder-language").selectOption("es");
+    await gasForm.getByText(/Disponible después de la reserva: 9\.750000 USDC/).waitFor();
+    await gasForm.locator('[name="reserve"]').fill("11");
+    assert.equal(await gasForm.locator("output").innerText(), "");
+    await gasForm.getByRole("button", { name: "Consultar saldo en Arc" }).click();
+    await gasForm.getByText(/Disponible después de la reserva: 0\.000000 USDC/).waitFor();
+    await page.locator("#holder-language").selectOption("en");
     await page.locator(".gateway-balances").click();
     await page.waitForFunction(() => document.querySelector('[aria-labelledby="gateway-title"]')?.textContent.includes("2.000000 USDC"));
     assert.match(await page.locator(".gateway-assets").innerText(), /0\.00000002 cirBTC/);
@@ -901,7 +916,8 @@ try {
     assert.equal(await page.locator(".vault-exposure-download").count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, "Page overflows horizontally");
     const walletCalls = await page.evaluate(() => window.__qaWalletCalls);
-    assert.ok(walletCalls.every(method => ["eth_accounts", "eth_requestAccounts", "eth_chainId"].includes(method)));
+    assert.equal(walletCalls.filter(method => method === "eth_getBalance").length, 2);
+    assert.ok(walletCalls.every(method => ["eth_accounts", "eth_requestAccounts", "eth_chainId", "eth_getBalance"].includes(method)));
     await page.reload();
     await page.waitForFunction(() => document.documentElement.lang === "es");
     assert.equal(await page.locator("#holder-language").inputValue(), "es");
