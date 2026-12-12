@@ -12,7 +12,7 @@ export const holderLanguages = Object.freeze([
 export const normalizeLanguage = value => holderLanguages.some(item => item.id === value) ? value : 'en';
 const clean = text => text.replace(/\s+/g, ' ').trim();
 const catalog = new Map([...holderTranslations, ...arcPortfolioTranslations, ...dcaTranslations].map(row => [clean(row[0]).toLowerCase(), row]));
-const templates = [...holderTranslations, ...dcaTranslations].filter(row => /\{(?:n|name|path)\}/.test(row[0])).map(row => {
+const templates = [...holderTranslations, ...dcaTranslations, ...arcPortfolioTranslations].filter(row => /\{(?:n|name|path)\}/.test(row[0])).map(row => {
   const tokens = [];
   const escaped = row[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const pattern = escaped.replace(/\\\{(n|name|path)\\\}/g, (_, token) => {

@@ -1,4 +1,61 @@
 import { escapeHtml } from '../shared/index.js';
+import { ARC_CHAIN_ID } from '../market-schema/index.js';
+
+const arcChainHex = `0x${ARC_CHAIN_ID.toString(16)}`;
+const nativeUnitsPerMicroUsdc = 1_000_000_000_000n;
+
+export function arcSpendableMicroUsdc(nativeBalance, reserveMicroUsdc) {
+  const remaining = nativeBalance - reserveMicroUsdc * nativeUnitsPerMicroUsdc;
+  return remaining > 0n ? remaining / nativeUnitsPerMicroUsdc : 0n;
+}
+
+function formatMicroUsdc(amount) {
+  const whole = amount / 1_000_000n;
+  const fraction = String(amount % 1_000_000n).padStart(6, '0');
+  return `${whole}.${fraction}`;
+}
+
+function mountArcGasReserve(root, address, provider) {
+  const form = root.querySelector('.arc-gas-reserve');
+  const output = form?.querySelector('output');
+  if (!form || !output) return;
+
+  let revision = 0;
+  form.addEventListener('input', () => {
+    revision++;
+    output.textContent = '';
+  });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const request = ++revision;
+    const current = () => form.isConnected && request === revision;
+    const reserveInput = form.elements.namedItem('reserve').value.trim();
+    if (!address || !provider?.request) return;
+    if (!/^\d{1,12}(?:\.\d{1,6})?$/.test(reserveInput)) {
+      output.textContent = 'Enter a nonnegative USDC reserve with up to six decimal places.';
+      return;
+    }
+    const [whole, fraction = ''] = reserveInput.split('.');
+    const reserve = BigInt(whole) * 1_000_000n + BigInt(fraction.padEnd(6, '0'));
+    output.textContent = 'Reading the Arc USDC balance…';
+    try {
+      if (await provider.request({ method: 'eth_chainId' }) !== arcChainHex) {
+        if (current()) output.textContent = 'Switch your wallet to Arc mainnet to check this balance.';
+        return;
+      }
+      const raw = await provider.request({ method: 'eth_getBalance', params: [address, 'latest'] });
+      const chain = await provider.request({ method: 'eth_chainId' });
+      if (!current()) return;
+      if (chain !== arcChainHex || typeof raw !== 'string' || !/^0x[0-9a-f]{1,64}$/i.test(raw)) {
+        throw new Error('Invalid Arc balance response.');
+      }
+      const balance = BigInt(raw);
+      output.textContent = `Arc balance: ${formatMicroUsdc(balance / nativeUnitsPerMicroUsdc)} USDC. Gas reserve: ${formatMicroUsdc(reserve)} USDC. Available after reserve: ${formatMicroUsdc(arcSpendableMicroUsdc(balance, reserve))} USDC.`;
+    } catch {
+      if (current()) output.textContent = 'The Arc USDC balance could not be read. Try again.';
+    }
+  });
+}
 
 const statusMessages = {
   loading: 'Reading Arc portfolio…',
@@ -46,10 +103,20 @@ export function arcPortfolioHtml(state, address) {
     ${observation ? `<p><span>Source</span> <b>Zerion</b> · <span>Checked at</span> <time data-no-translate>${escapeHtml(observation.checkedAt)}</time></p>
     ${observation.partial ? '<p>Partial results from the first page.</p>' : ''}
     ${positionRows(observation)}` : ''}
+    <details>
+      <summary>USDC available after gas reserve</summary>
+      <form class="arc-gas-reserve">
+        <label>Manual gas reserve in USDC <input name="reserve" inputmode="decimal" maxlength="19" required></label>
+        <button type="submit" ${address ? '' : 'disabled'}>Check Arc balance</button>
+        <p>This read-only check uses your wallet RPC. Enter your own reserve. It is not a transaction fee quote.</p>
+        <output></output>
+      </form>
+    </details>
   </section>`;
 }
 
-export function mountArcPortfolio(root, state, { address, render, fetcher = globalThis.fetch }) {
+export function mountArcPortfolio(root, state, { address, render, fetcher = globalThis.fetch, provider = globalThis.ethereum }) {
+  mountArcGasReserve(root, address, provider);
   root.querySelector('.arc-portfolio-refresh')?.addEventListener('click', async () => {
     if (!address || state.status === 'loading') return;
     const generation = ++state.generation;
