@@ -533,6 +533,9 @@ try {
     assert.equal(await gasForm.locator("output").innerText(), "");
     await gasForm.getByRole("button", { name: "Consultar saldo en Arc" }).click();
     await gasForm.getByText(/Disponible después de la reserva: 0\.000000 USDC/).waitFor();
+    const gasWalletCalls = await page.evaluate(() => window.__qaWalletCalls);
+    assert.equal(gasWalletCalls.filter(method => method === "eth_getBalance").length, 2);
+    assert.ok(gasWalletCalls.every(method => ["eth_accounts", "eth_requestAccounts", "eth_chainId", "eth_getBalance"].includes(method)));
     await page.locator("#holder-language").selectOption("en");
     await page.locator(".gateway-balances").click();
     await page.waitForFunction(() => document.querySelector('[aria-labelledby="gateway-title"]')?.textContent.includes("2.000000 USDC"));
@@ -916,8 +919,7 @@ try {
     assert.equal(await page.locator(".vault-exposure-download").count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false, "Page overflows horizontally");
     const walletCalls = await page.evaluate(() => window.__qaWalletCalls);
-    assert.equal(walletCalls.filter(method => method === "eth_getBalance").length, 2);
-    assert.ok(walletCalls.every(method => ["eth_accounts", "eth_requestAccounts", "eth_chainId", "eth_getBalance"].includes(method)));
+    assert.ok(walletCalls.every(method => ["eth_accounts", "eth_requestAccounts", "eth_chainId"].includes(method)));
     await page.reload();
     await page.waitForFunction(() => document.documentElement.lang === "es");
     assert.equal(await page.locator("#holder-language").inputValue(), "es");
