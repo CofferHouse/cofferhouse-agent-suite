@@ -524,7 +524,7 @@ try {
     assert.match(await portfolio.innerText(), /Partial results from the first page/);
     const gasForm = portfolio.locator(".arc-gas-reserve");
     await portfolio.getByText("USDC available after gas reserve", { exact: true }).click();
-    await gasForm.locator('[name="reserve"]').fill("0.25");
+    await gasForm.locator('[name="reserve"]').fill("0,25");
     await gasForm.getByRole("button", { name: "Check Arc balance" }).click();
     await gasForm.getByText(/Available after reserve: 9\.750000 USDC/).waitFor();
     await page.locator("#holder-language").selectOption("es");
@@ -533,6 +533,7 @@ try {
     assert.equal(await gasForm.locator("output").innerText(), "");
     await gasForm.getByRole("button", { name: "Consultar saldo en Arc" }).click();
     await gasForm.getByText(/Disponible después de la reserva: 0\.000000 USDC/).waitFor();
+    assert.match(await gasForm.locator("output").innerText(), /Faltan 1\.000000 USDC para cubrir la reserva de gas/);
     const gasWalletCalls = await page.evaluate(() => window.__qaWalletCalls);
     assert.equal(gasWalletCalls.filter(method => method === "eth_getBalance").length, 2);
     assert.ok(gasWalletCalls.every(method => ["eth_accounts", "eth_requestAccounts", "eth_chainId", "eth_getBalance"].includes(method)));
