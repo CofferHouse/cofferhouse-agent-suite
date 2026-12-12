@@ -29,7 +29,7 @@ function mountArcGasReserve(root, address, provider) {
     event.preventDefault();
     const request = ++revision;
     const current = () => form.isConnected && request === revision;
-    const reserveInput = form.elements.namedItem('reserve').value.trim();
+    const reserveInput = form.elements.namedItem('reserve').value.trim().replace(',', '.');
     if (!address || !provider?.request) return;
     if (!/^\d{1,12}(?:\.\d{1,6})?$/.test(reserveInput)) {
       output.textContent = 'Enter a nonnegative USDC reserve with up to six decimal places.';
@@ -50,7 +50,12 @@ function mountArcGasReserve(root, address, provider) {
         throw new Error('Invalid Arc balance response.');
       }
       const balance = BigInt(raw);
-      output.textContent = `Arc balance: ${formatMicroUsdc(balance / nativeUnitsPerMicroUsdc)} USDC. Gas reserve: ${formatMicroUsdc(reserve)} USDC. Available after reserve: ${formatMicroUsdc(arcSpendableMicroUsdc(balance, reserve))} USDC.`;
+      const balanceMicroUsdc = balance / nativeUnitsPerMicroUsdc;
+      const shortfall = reserve - balanceMicroUsdc;
+      output.textContent = `Arc balance: ${formatMicroUsdc(balanceMicroUsdc)} USDC. Gas reserve: ${formatMicroUsdc(reserve)} USDC. Available after reserve: ${formatMicroUsdc(arcSpendableMicroUsdc(balance, reserve))} USDC.`;
+      if (shortfall > 0n) {
+        output.textContent += ` Missing for gas reserve: ${formatMicroUsdc(shortfall)} USDC.`;
+      }
     } catch {
       if (current()) output.textContent = 'The Arc USDC balance could not be read. Try again.';
     }
