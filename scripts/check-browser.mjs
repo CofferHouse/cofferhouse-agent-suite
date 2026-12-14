@@ -495,8 +495,9 @@ try {
     discoveryReceipt.networks[0].markets[0].supplyApyPct = 99;
     assert.equal(verifyReceiptDocument(discoveryReceipt).valid, false);
     const solanaSearch = page.waitForRequest(request => new URL(request.url()).pathname === "/api/scout/solana");
+    const meteoraSearch = page.waitForRequest(request => new URL(request.url()).pathname === "/api/scout/meteora");
     await scout.locator(".scout-discovery-all").click();
-    await solanaSearch;
+    await Promise.all([solanaSearch, meteoraSearch]);
     await scout.locator("details > summary").filter({ hasText: "Ethereum" }).waitFor();
     assert.equal(await scout.locator("details > summary").count(), 4);
     await page.locator('.coinbase-market-form button').click();

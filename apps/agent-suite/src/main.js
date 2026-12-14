@@ -360,7 +360,7 @@ function render() {
         <section class="holder-tools" aria-labelledby="holder-tools-title"><div class="holder-tools-head"><div><p class="eyebrow">YOUR HOUSE TOOLS</p><h2 id="holder-tools-title">Services by level.</h2></div><p>Research previews may open now. Financial services remain locked until their contracts, controls and eligibility checks are live.</p></div><div class="holder-tool-grid">${holderEntitlements.map((service) => `<article class="${service.unlocked ? "unlocked" : "locked"}"><span>${h(service.status.toUpperCase())} · ${h(holderLevels.find((level) => level.id === service.level)?.label ?? service.level)}</span><h3>${h(service.label)}</h3><p>${h(service.description)}</p>${service.view && service.unlocked ? `<button class="holder-open-tool" data-view="${h(service.view)}" type="button">OPEN ${h(service.label.toUpperCase())} →</button>` : `<button type="button" disabled>${service.unlocked ? "ROADMAP" : `UNLOCKS AT ${h(service.level.toUpperCase())}`}</button>`}</article>`).join("")}</div></section>
         ${arcPortfolioHtml(arcPortfolioState, holderIdentity.address)}
         ${gatewayHtml(gatewayState, holderIdentity.address)}
-        ${scoutDiscoveryHtml(scoutDiscoveryState, solanaDiscoveryState.mode === "loading")}
+        ${scoutDiscoveryHtml(scoutDiscoveryState, solanaDiscoveryState.mode === "loading" || meteoraState.mode === "loading")}
         ${solanaDiscoveryHtml(solanaDiscoveryState)}
         ${meteoraHtml(meteoraState)}
         ${publicVenueHtml(publicVenueState)}
@@ -1040,10 +1040,8 @@ function render() {
   document.querySelector(".lp-scenario-download")?.addEventListener("click", () => {
     if (lpScenarioState.result) downloadScoutReceipt(sealDocument({ schema: "cofferhouse.liquidity.paper-receipt.v1", generatedAt: new Date().toISOString(), scenario: lpScenarioState.result }, "lp-scenario"));
   });
-  document.querySelector(".meteora-discovery .meteora-form")?.addEventListener("submit", async event => {
-    event.preventDefault();
+  async function searchMeteoraPools(form) {
     if (meteoraState.mode === "loading") return;
-    const form = new FormData(event.currentTarget);
     const filters = { minTvlUsd: String(form.get("minTvlUsd")).trim(), minVolume24hUsd: String(form.get("minVolume24hUsd")).trim() };
     meteoraState = { mode: "loading", ...filters, observation: null };
     render();
@@ -1054,6 +1052,11 @@ function render() {
       meteoraState = { mode: "ready", ...filters, observation: body.observation };
     } catch { meteoraState = { mode: "error", ...filters, observation: null }; }
     render();
+  }
+  const meteoraForm = document.querySelector(".meteora-discovery .meteora-form");
+  meteoraForm?.addEventListener("submit", event => {
+    event.preventDefault();
+    void searchMeteoraPools(new FormData(event.currentTarget));
   });
   document.querySelector(".meteora-download")?.addEventListener("click", () => {
     if (meteoraState.observation?.status !== "FOUND") return;
@@ -1113,8 +1116,10 @@ function render() {
   });
   discoveryForm?.querySelector(".scout-discovery-all")?.addEventListener("click", () => {
     const form = new FormData(discoveryForm);
+    const poolFilters = meteoraForm && new FormData(meteoraForm);
     void searchMorphoLending(form, discoveryNetworks.map(network => network.id));
     void searchSolanaLending();
+    if (poolFilters) void searchMeteoraPools(poolFilters);
   });
   document.querySelector(".scout-discovery-download")?.addEventListener("click", () => {
     if (scoutDiscoveryState.receipt) downloadScoutReceipt(scoutDiscoveryState.receipt);
