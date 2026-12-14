@@ -1227,5 +1227,7 @@ export const holderTranslations = [
 ["{name} Market", "{name} 市场", "{name} 市場", "{name} बाज़ार", "Mercado {name}"],
 
 ['⌂ BACK TO THE HOUSE','⌂ 返回 HOUSE','⌂ HOUSE に戻る','⌂ HOUSE पर वापस','⌂ VOLVER A HOUSE'],
-];
 
+["SEARCH ALL FIVE NETWORKS", "搜索全部五个网络", "5つのネットワークを検索", "सभी पाँच नेटवर्क खोजें", "BUSCAR EN LAS CINCO REDES"],
+["The filters apply to Morpho. Solana results appear in Jupiter Lend research below.", "筛选条件适用于 Morpho。Solana 结果显示在下方的 Jupiter Lend 分析中。", "フィルターは Morpho に適用されます。Solana の結果は下の Jupiter Lend 調査欄に表示されます。", "फ़िल्टर Morpho पर लागू होते हैं। Solana के नतीजे नीचे Jupiter Lend के विश्लेषण में दिखते हैं।", "Los filtros se aplican a Morpho. Los resultados de Solana aparecen abajo, en el análisis de Jupiter Lend."],
+];

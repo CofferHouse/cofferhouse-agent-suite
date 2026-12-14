@@ -4,7 +4,7 @@ import { discoveryNetworks } from "../arc-data/morpho-discovery.js";
 const labels = { FOUND: "Markets found", NO_MATCH: "No match in the scanned markets", UNAVAILABLE: "Data source unavailable" };
 const number = (value, suffix = "") => Number.isFinite(value) ? value.toLocaleString(undefined, {maximumFractionDigits: 2}) + suffix : "—";
 
-export function scoutDiscoveryHtml(state) {
+export function scoutDiscoveryHtml(state, solanaLoading = false) {
   return `<section class="gateway-panel scout-discovery" aria-labelledby="scout-discovery-title">
     <h3 id="scout-discovery-title">Scout · lending across networks</h3>
     <p>Research only. Scout scans up to 20 listed Morpho markets per selected network, then applies your filters.</p>
@@ -15,7 +15,9 @@ export function scoutDiscoveryHtml(state) {
       <label><span>Minimum available liquidity (USD)</span><input name="minLiquidityUsd" type="number" min="0" max="9007199254740991" step="0.01" value="${h(state.minLiquidityUsd ?? "")}"></label>
       <label><span>Maximum utilization (%)</span><input name="maxUtilizationPct" type="number" min="0" max="100" step="0.01" value="${h(state.maxUtilizationPct ?? "")}"></label>
       <button type="submit" ${state.mode === "loading" ? "disabled" : ""}>SEARCH LENDING MARKETS</button>
+      <button class="scout-discovery-all" type="button" ${state.mode === "loading" || solanaLoading ? "disabled" : ""}>SEARCH ALL FIVE NETWORKS</button>
     </form>
+    <p>The filters apply to Morpho. Solana results appear in Jupiter Lend research below.</p>
     <p role="status">${state.mode === "loading" ? "Checking markets…" : state.mode === "error" ? "Could not search. Check your filters and retry." : ""}</p>
     ${state.receipt ? '<button type="button" class="scout-discovery-download">DOWNLOAD SEARCH RECEIPT</button>' : ""}
     ${state.networks.map(network => `<details open><summary>${h(network.name)} · <span>${h(labels[network.status] ?? labels.UNAVAILABLE)}</span></summary>
