@@ -4,6 +4,64 @@ import { discoveryNetworks } from "../arc-data/morpho-discovery.js";
 const labels = { FOUND: "Markets found", NO_MATCH: "No match in the scanned markets", UNAVAILABLE: "Data source unavailable" };
 const number = (value, suffix = "") => Number.isFinite(value) ? value.toLocaleString(undefined, {maximumFractionDigits: 2}) + suffix : "—";
 
+function networkWatchForm(network, market) {
+  if (!/^0x[0-9a-f]{64}$/i.test(market.marketId ?? "") || market.chainId !== network.id ||
+      !Number.isFinite(market.liquidityUsd) || !Number.isFinite(market.utilizationPct)) return "";
+  return `<form class="scout-network-watch" data-chain="${h(network.id)}" data-market="${h(market.marketId)}">
+    <label>Minimum liquidity (USD) <input name="liquidity" type="number" required min="0" step="any"></label>
+    <label>Maximum utilization (%) <input name="utilization" type="number" required min="0" max="100" step="any"></label>
+    <label>Operator token <input name="operatorToken" type="password" autocomplete="off" required></label>
+    <label><input name="approveBaseline" type="checkbox" required> Approve Guardian to capture a monitoring baseline</label>
+    <button type="submit">Register Guardian watch</button>
+    <p role="status"></p>
+  </form>`;
+}
+
+export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
+  for (const form of root.querySelectorAll(".scout-network-watch")) {
+    const submit = form.querySelector('button[type="submit"]');
+    const status = form.querySelector('[role="status"]');
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (submit.disabled || !form.reportValidity()) return;
+      const fields = new FormData(form);
+      const token = String(fields.get("operatorToken")).trim();
+      form.elements.namedItem("operatorToken").value = "";
+      if (!token) {
+        status.textContent = "Enter the operator token.";
+        return;
+      }
+
+      submit.disabled = true;
+      status.textContent = "Registering Guardian watch…";
+      try {
+        const response = await fetcher("/api/guardian/network-watch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            chainId: Number(form.dataset.chain),
+            marketId: form.dataset.market,
+            approveBaseline: fields.has("approveBaseline"),
+            limits: {
+              minLiquidityUsd: Number(fields.get("liquidity")),
+              maxUtilizationPct: Number(fields.get("utilization"))
+            }
+          }),
+          signal: AbortSignal.timeout(15000)
+        });
+        const result = await response.json();
+        status.textContent = response.ok && result?.ok === true
+          ? "Guardian watch registered."
+          : "Could not register the watch. Check authorization, limits and market availability.";
+      } catch {
+        status.textContent = "Registration could not be confirmed. Check the watch list before retrying.";
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  }
+}
+
 export function scoutDiscoveryHtml(state, solanaResearchLoading = false) {
   return `<section class="gateway-panel scout-discovery" aria-labelledby="scout-discovery-title">
     <h3 id="scout-discovery-title">Scout · lending across networks</h3>
@@ -23,7 +81,7 @@ export function scoutDiscoveryHtml(state, solanaResearchLoading = false) {
     ${state.networks.map(network => `<details open><summary>${h(network.name)} · <span>${h(labels[network.status] ?? labels.UNAVAILABLE)}</span></summary>
       ${network.observedAt ? `<p><span>Observed at</span>: <time>${h(network.observedAt)}</time> · ${h(network.scanned)} <span>markets scanned</span></p>` : ""}
       ${network.markets.length ? `<div class="vault-exposure-scroll"><table><thead><tr><th>Loan asset</th><th>Collateral</th><th>Supply APY</th><th>Available liquidity</th><th>Utilization</th></tr></thead><tbody>
-      ${network.markets.map(m => `<tr><td><strong>${h(m.asset.symbol)}</strong><details><summary>Market identity</summary><code>${h(m.id)}</code><br><code>${h(m.asset.address)}</code></details></td><td>${h(m.collateral?.symbol ?? "—")}</td><td>${h(number(m.supplyApyPct, "%"))}</td><td>${h(number(m.liquidityUsd, " USD"))}</td><td>${h(number(m.utilizationPct, "%"))}</td></tr>`).join("")}
+      ${network.markets.map(m => `<tr><td><strong>${h(m.asset.symbol)}</strong><details><summary>Market identity</summary><code>${h(m.id)}</code><br><code>${h(m.asset.address)}</code>${networkWatchForm(network, m)}</details></td><td>${h(m.collateral?.symbol ?? "—")}</td><td>${h(number(m.supplyApyPct, "%"))}</td><td>${h(number(m.liquidityUsd, " USD"))}</td><td>${h(number(m.utilizationPct, "%"))}</td></tr>`).join("")}
       </tbody></table></div>` : ""}
     </details>`).join("")}
     <p>Reported APY is variable. Listing is not approval. No wallet connection, transfers or monitoring are enabled here.</p>

@@ -159,6 +159,14 @@ try {
           lendingMint:"So11111111111111111111111111111111111111112",observedAt:recordedAt,
           providerRates:{supply:"250"},supplyApyPct:null,withdrawableLiquidityUsd:null
         }]} : {ok:true,configured:false,status:"NOT_CONFIGURED",tokens:[]};
+      } else if (url.pathname === "/api/guardian/network-watch") {
+        assert.equal(route.request().method(), "POST");
+        assert.equal(route.request().headers().authorization, "Bearer browser-test-token");
+        assert.deepEqual(route.request().postDataJSON(), {
+          chainId: 4663, marketId: market, approveBaseline: true,
+          limits: { minLiquidityUsd: 1500, maxUtilizationPct: 65 }
+        });
+        body = { ok: true, watchCount: 1 };
       } else if (url.pathname === "/api/scout/discovery") {
         if (url.searchParams.get("chains") === "5042,8453,1,4663") {
           body = { ok: true, networks: [[5042, "Arc"], [8453, "Base"], [1, "Ethereum"], [4663, "Robinhood Chain"]].map(([id, name]) => ({
@@ -171,7 +179,7 @@ try {
         assert.equal(url.searchParams.get("minLiquidityUsd"), "2000");
         assert.equal(url.searchParams.get("maxUtilizationPct"), "50");
         body = {ok:true,networks:[{id:4663,name:"Robinhood Chain",status:"FOUND",scanned:1,observedAt:new Date().toISOString(),markets:[{
-          id:"eip155:4663:morpho-blue:" + market,asset:{symbol:"USDG",address:asset},collateral:null,
+          id:"eip155:4663:morpho-blue:" + market,chainId:4663,marketId:market,asset:{symbol:"USDG",address:asset},collateral:null,
           supplyApyPct:8,liquidityUsd:2000,utilizationPct:50
         }]}]};
       } else if (url.pathname === '/api/coinbase/market') {
@@ -486,6 +494,15 @@ try {
     await scout.locator("tbody tr").waitFor();
     assert.match(await scout.locator("tbody tr").innerText(), /USDG.*8%/s);
     assert.match(await scout.locator("details > summary").first().innerText(), /Robinhood Chain/);
+    await scout.getByText("Market identity", { exact: true }).click();
+    const networkWatch = scout.locator(".scout-network-watch");
+    await networkWatch.locator('[name="liquidity"]').fill("1500");
+    await networkWatch.locator('[name="utilization"]').fill("65");
+    await networkWatch.locator('[name="operatorToken"]').fill("browser-test-token");
+    await networkWatch.locator('[name="approveBaseline"]').check();
+    await networkWatch.getByRole("button", { name: "Register Guardian watch" }).click();
+    await networkWatch.getByText("Guardian watch registered.").waitFor();
+    assert.equal(await networkWatch.locator('[name="operatorToken"]').inputValue(), "");
     const discoveryDownload = page.waitForEvent("download");
     await scout.locator(".scout-discovery-download").click();
     const discoveryReceipt = JSON.parse(await readFile(await (await discoveryDownload).path(), "utf8"));
