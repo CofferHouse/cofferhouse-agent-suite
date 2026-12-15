@@ -160,6 +160,12 @@ try {
           providerRates:{supply:"250"},supplyApyPct:null,withdrawableLiquidityUsd:null
         }]} : {ok:true,configured:false,status:"NOT_CONFIGURED",tokens:[]};
       } else if (url.pathname === "/api/scout/discovery") {
+        if (url.searchParams.get("chains") === "5042,8453,1,4663") {
+          body = { ok: true, networks: [[5042, "Arc"], [8453, "Base"], [1, "Ethereum"], [4663, "Robinhood Chain"]].map(([id, name]) => ({
+            id, name, status: "NO_MATCH", scanned: 1, observedAt: recordedAt, markets: []
+          })) };
+          return await route.fulfill({ status: 200, json: body });
+        }
         assert.equal(url.searchParams.get("chains"), "4663");
         assert.equal(url.searchParams.get("asset"), "USDG");
         assert.equal(url.searchParams.get("minLiquidityUsd"), "2000");
@@ -488,6 +494,12 @@ try {
     assert.equal(discoveryReceipt.networks[0].markets[0].id, `eip155:4663:morpho-blue:${market}`);
     discoveryReceipt.networks[0].markets[0].supplyApyPct = 99;
     assert.equal(verifyReceiptDocument(discoveryReceipt).valid, false);
+    const solanaSearch = page.waitForRequest(request => new URL(request.url()).pathname === "/api/scout/solana");
+    const meteoraSearch = page.waitForRequest(request => new URL(request.url()).pathname === "/api/scout/meteora");
+    await scout.locator(".scout-discovery-all").click();
+    await Promise.all([solanaSearch, meteoraSearch]);
+    await scout.locator("details > summary").filter({ hasText: "Ethereum" }).waitFor();
+    assert.equal(await scout.locator("details > summary").count(), 4);
     await page.locator('.coinbase-market-form button').click();
     await page.locator('.coinbase-paper-form').waitFor();
     await page.locator('.coinbase-paper-form button').click();
