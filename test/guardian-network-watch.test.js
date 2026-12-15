@@ -82,3 +82,26 @@ test("Robinhood watch captures its own USDG baseline and reviews a later liquidi
  assert.equal(latest.automatedAction,false);
  assert.equal(verifyReceiptDocument(latest).valid,true);
 });
+
+test("Meteora watch registers an exact Solana pool and records threshold changes", async () => {
+ const poolAddress="So11111111111111111111111111111111111111112";
+ const id=`solana:mainnet:meteora-dlmm:${poolAddress}`;
+ let state=null, tvlUsd=50000;
+ const load=async()=>state;
+ const save=async(_key,expected,next)=>{assert.equal(expected,state);state=next;return true;};
+ const observePool=async address=>{
+  assert.equal(address,poolAddress);
+  return {id,address,network:"Solana mainnet",protocol:"Meteora DLMM",tvlUsd,volume24hUsd:15000,providerBlacklisted:false};
+ };
+ const handler=createNetworkWatchHandler({load,save,observePool,configured:()=>true,token:()=>"test"});
+ const response={setHeader(){},status(code){this.code=code;return this;},json(){return this;}};
+ await handler({method:"POST",headers:{authorization:"Bearer test"},body:{poolAddress,approveBaseline:true,limits:{minTvlUsd:25000,minVolume24hUsd:10000}}},response);
+ assert.equal(response.code,200);
+ assert.equal(state[0].baseline.tvlUsd,50000);
+ tvlUsd=20000;
+ assert.deepEqual(await runNetworkWatches({load,save,observePool}),{count:1,saved:true});
+ assert.equal(state[0].latest.target,id);
+ assert.equal(state[0].latest.status,"REVIEW");
+ assert.deepEqual(state[0].latest.reasons,["POOL_TVL_BELOW_MINIMUM"]);
+ assert.equal((await observeNetworkWatch(state[0],{observePool:async()=>({})})).status,"UNAVAILABLE");
+});
