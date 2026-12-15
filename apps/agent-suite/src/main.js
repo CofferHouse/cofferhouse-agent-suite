@@ -14,7 +14,7 @@ import { meteoraPositionHtml } from "../../../packages/agent-modules/meteora-pos
 import { defaultLiquidityFilters } from "../../../packages/agent-modules/liquidity-research.js";
 import { evaluateLiquidityScenario } from "../../../packages/agent-modules/liquidity-scenario.js";
 import { defaultLiquidityScenario, liquidityScenarioHtml } from "../../../packages/agent-modules/liquidity-scenario-view.js";
-import { scoutDiscoveryHtml } from "../../../packages/agent-modules/scout-discovery-view.js";
+import { scoutDiscoveryHtml, mountScoutNetworkWatches } from "../../../packages/agent-modules/scout-discovery-view.js";
 import { createScoutDiscoveryReceipt } from "../../../packages/evidence/scout-discovery-receipt.js";
 import { coinbaseHtml } from '../../../packages/agent-modules/coinbase-view.js';
 import { simulateCoinbasePurchase } from '../../../packages/arc-data/coinbase.js';
@@ -1108,6 +1108,7 @@ function render() {
     }
     render();
   }
+  mountScoutNetworkWatches(app);
   const discoveryForm = document.querySelector(".scout-discovery-form");
   discoveryForm?.addEventListener("submit", event => {
     event.preventDefault();
