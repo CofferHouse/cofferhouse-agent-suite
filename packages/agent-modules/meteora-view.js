@@ -1,4 +1,17 @@
 import { escapeHtml as h } from "../shared/index.js";
+import { guardianWatchControls } from "./scout-discovery-view.js";
+import { isSolanaPublicKey } from "../arc-data/jupiter-lend.js";
+
+function meteoraWatchForm(pool) {
+  if (!isSolanaPublicKey(pool.address) || !Number.isFinite(pool.tvlUsd) ||
+      !Number.isFinite(pool.volume24hUsd) || pool.providerBlacklisted !== false) return "";
+  return `<form class="scout-network-watch" data-pool="${h(pool.address)}">
+    <label>Minimum TVL (USD) <input name="minTvlUsd" type="number" required min="0" step="any"></label>
+    <label>Minimum 24h volume (USD) <input name="minVolume24hUsd" type="number" required min="0" step="any"></label>
+    ${guardianWatchControls()}
+  </form>`;
+}
+
 const dollars = value => Number.isFinite(value) ? value.toLocaleString(undefined, { maximumFractionDigits: 2 }) + " USD" : "—";
 const reasons = {
   TVL_BELOW_LIMIT_OR_UNKNOWN: "TVL is below the limit or unavailable.",
@@ -20,7 +33,7 @@ export function meteoraHtml(state) {
     <p role="status">${state.mode === "loading" ? "Checking Meteora…" : state.mode === "error" || observation?.status === "UNAVAILABLE" ? "Meteora data is unavailable. No pool recommendation was produced." : observation?.status === "NO_MATCH" ? "Meteora returned no pools." : ""}</p>
     ${observation?.status === "FOUND" ? `<p>${h(observation.sampled)} <span>pools sampled</span> · ${h(observation.matches)} <span>match filters; manual review required</span></p>
       <button class="meteora-download" type="button">DOWNLOAD SEARCH RECEIPT</button>
-      <div class="vault-exposure-scroll"><table><thead><tr><th>Pool</th><th>TVL</th><th>24h volume</th><th>Pool fees 24h</th><th>Research status</th></tr></thead><tbody>${observation.candidates.map(pool => `<tr><td><b>${h(pool.tokenX.symbol)} / ${h(pool.tokenY.symbol)}</b><details><summary>Pool and token identities</summary><code>${h(pool.address)}</code><br><code>${h(pool.tokenX.mint)}</code><br><code>${h(pool.tokenY.mint)}</code><br><time>${h(pool.observedAt)}</time></details><button class="meteora-use-pool" type="button" data-pool="${h(pool.address)}">INSPECT LP POSITION</button></td><td>${h(dollars(pool.tvlUsd))}</td><td>${h(dollars(pool.volume24hUsd))}</td><td>${h(dollars(pool.poolFees24hUsd))}</td><td><span>${pool.matchesFilters ? "Manual review required" : "Outside research filters"}</span>${pool.blockers.length ? `<ul>${pool.blockers.map(reason => `<li>${h(reasons[reason])}</li>`).join("")}</ul>` : ""}</td></tr>`).join("")}</tbody></table></div>` : ""}
+      <div class="vault-exposure-scroll"><table><thead><tr><th>Pool</th><th>TVL</th><th>24h volume</th><th>Pool fees 24h</th><th>Research status</th></tr></thead><tbody>${observation.candidates.map(pool => `<tr><td><b>${h(pool.tokenX.symbol)} / ${h(pool.tokenY.symbol)}</b><details><summary>Pool and token identities</summary><code>${h(pool.address)}</code><br><code>${h(pool.tokenX.mint)}</code><br><code>${h(pool.tokenY.mint)}</code><br><time>${h(pool.observedAt)}</time>${meteoraWatchForm(pool)}</details><button class="meteora-use-pool" type="button" data-pool="${h(pool.address)}">INSPECT LP POSITION</button></td><td>${h(dollars(pool.tvlUsd))}</td><td>${h(dollars(pool.volume24hUsd))}</td><td>${h(dollars(pool.poolFees24hUsd))}</td><td><span>${pool.matchesFilters ? "Manual review required" : "Outside research filters"}</span>${pool.blockers.length ? `<ul>${pool.blockers.map(reason => `<li>${h(reasons[reason])}</li>`).join("")}</ul>` : ""}</td></tr>`).join("")}</tbody></table></div>` : ""}
     <p>Pool fees are aggregate historical fees, not your earnings. No position return, rug protection or entry/exit automation is claimed.</p>
   </section>`;
 }

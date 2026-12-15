@@ -10,11 +10,15 @@ function networkWatchForm(network, market) {
   return `<form class="scout-network-watch" data-chain="${h(network.id)}" data-market="${h(market.marketId)}">
     <label>Minimum liquidity (USD) <input name="liquidity" type="number" required min="0" step="any"></label>
     <label>Maximum utilization (%) <input name="utilization" type="number" required min="0" max="100" step="any"></label>
-    <label>Operator token <input name="operatorToken" type="password" autocomplete="off" required></label>
+    ${guardianWatchControls()}
+  </form>`;
+}
+
+export function guardianWatchControls() {
+  return `<label>Operator token <input name="operatorToken" type="password" autocomplete="off" required></label>
     <label><input name="approveBaseline" type="checkbox" required> Approve Guardian to capture a monitoring baseline</label>
     <button type="submit">Register Guardian watch</button>
-    <p role="status"></p>
-  </form>`;
+    <p role="status"></p>`;
 }
 
 export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
@@ -32,21 +36,22 @@ export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
         return;
       }
 
+      const target = form.dataset.pool
+        ? { poolAddress: form.dataset.pool, limits: {
+          minTvlUsd: Number(fields.get("minTvlUsd")),
+          minVolume24hUsd: Number(fields.get("minVolume24hUsd"))
+        } }
+        : { chainId: Number(form.dataset.chain), marketId: form.dataset.market, limits: {
+          minLiquidityUsd: Number(fields.get("liquidity")),
+          maxUtilizationPct: Number(fields.get("utilization"))
+        } };
       submit.disabled = true;
       status.textContent = "Registering Guardian watch…";
       try {
         const response = await fetcher("/api/guardian/network-watch", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-          body: JSON.stringify({
-            chainId: Number(form.dataset.chain),
-            marketId: form.dataset.market,
-            approveBaseline: fields.has("approveBaseline"),
-            limits: {
-              minLiquidityUsd: Number(fields.get("liquidity")),
-              maxUtilizationPct: Number(fields.get("utilization"))
-            }
-          }),
+          body: JSON.stringify({ ...target, approveBaseline: fields.has("approveBaseline") }),
           signal: AbortSignal.timeout(15000)
         });
         const result = await response.json();
@@ -84,6 +89,6 @@ export function scoutDiscoveryHtml(state, solanaResearchLoading = false) {
       ${network.markets.map(m => `<tr><td><strong>${h(m.asset.symbol)}</strong><details><summary>Market identity</summary><code>${h(m.id)}</code><br><code>${h(m.asset.address)}</code>${networkWatchForm(network, m)}</details></td><td>${h(m.collateral?.symbol ?? "—")}</td><td>${h(number(m.supplyApyPct, "%"))}</td><td>${h(number(m.liquidityUsd, " USD"))}</td><td>${h(number(m.utilizationPct, "%"))}</td></tr>`).join("")}
       </tbody></table></div>` : ""}
     </details>`).join("")}
-    <p>Reported APY is variable. Listing is not approval. No wallet connection, transfers or monitoring are enabled here.</p>
+    <p>Reported APY is variable. Listing is not approval. Operators can register monitoring watches from market details.</p>
   </section>`;
 }

@@ -162,7 +162,11 @@ try {
       } else if (url.pathname === "/api/guardian/network-watch") {
         assert.equal(route.request().method(), "POST");
         assert.equal(route.request().headers().authorization, "Bearer browser-test-token");
-        assert.deepEqual(route.request().postDataJSON(), {
+        const watch = route.request().postDataJSON();
+        assert.deepEqual(watch, watch.poolAddress ? {
+          poolAddress: positionTarget.pool, approveBaseline: true,
+          limits: { minTvlUsd: 25000, minVolume24hUsd: 10000 }
+        } : {
           chainId: 4663, marketId: market, approveBaseline: true,
           limits: { minLiquidityUsd: 1500, maxUtilizationPct: 65 }
         });
@@ -360,9 +364,18 @@ try {
     assert.equal(await venueResearch.locator('.venue-gateway-download').count(),0);failGatewayPool=false;
 
     const meteora=page.locator(".meteora-discovery");
-    await meteora.locator('button[type="submit"]').click();
+    await meteora.locator('.meteora-form button[type="submit"]').click();
     await meteora.locator("tbody tr").waitFor();
     assert.match(await meteora.locator("tbody tr").innerText(),/SOL \/ USDC/);
+    await meteora.getByText("Pool and token identities", { exact: true }).click();
+    const poolWatch = meteora.locator(".scout-network-watch");
+    await poolWatch.locator('[name="minTvlUsd"]').fill("25000");
+    await poolWatch.locator('[name="minVolume24hUsd"]').fill("10000");
+    await poolWatch.locator('[name="operatorToken"]').fill("browser-test-token");
+    await poolWatch.locator('[name="approveBaseline"]').check();
+    await poolWatch.getByRole("button", { name: "Register Guardian watch" }).click();
+    await poolWatch.getByText("Guardian watch registered.").waitFor();
+    assert.equal(await poolWatch.locator('[name="operatorToken"]').inputValue(), "");
     await meteora.locator(".meteora-use-pool").click();
     const positionPanel=page.locator(".meteora-position");
     assert.equal(await positionPanel.locator('input[name="pool"]').inputValue(),positionTarget.pool);
@@ -467,7 +480,7 @@ try {
     assert.equal(meteoraReceipt.observation.candidates[0].positionPnlUsd,null);
     assert.equal(meteoraReceipt.observation.execution.enabled,false);
     failMeteora=true;
-    await meteora.locator('button[type="submit"]').click();
+    await meteora.locator('.meteora-form button[type="submit"]').click();
     await meteora.getByText("Meteora data is unavailable. No pool recommendation was produced.",{exact:true}).waitFor();
     assert.equal(await meteora.locator(".meteora-download").count(),0);
     await page.locator(".solana-refresh").click();
