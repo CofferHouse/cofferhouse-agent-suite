@@ -1,11 +1,37 @@
 import { timingSafeEqual } from "node:crypto";
 import { compareAndSetJson, durableStoreConfigured, getJson } from "../_redis.js";
 import { fetchNetworkMarket, networkMarketIdentity } from "../../packages/arc-data/morpho-network-target.js";
+import { fetchMeteoraPool, meteoraPoolIdentity } from "../../packages/arc-data/meteora.js";
 import { sealDocument } from "../../packages/evidence/index.js";
 const KEY = "cofferhouse:guardian:network-markets:v1";
 const LIMIT = 3;
 const complete = m => m && Number.isFinite(m.liquidityUsd) && m.liquidityUsd >= 0 && Number.isFinite(m.utilizationPct) && m.utilizationPct >= 0 && m.utilizationPct <= 100;
-export async function observeNetworkWatch(watch, {observe=fetchNetworkMarket} = {}) {
+const isMeteora = watch => watch.kind === "meteora";
+const observedPool = (watch, pool) => pool?.id === watch.id && pool?.address === watch.poolAddress && pool?.network === "Solana mainnet" && pool?.protocol === "Meteora DLMM";
+const validMetric = value => Number.isFinite(value) && value >= 0;
+const completePool = pool => validMetric(pool?.tvlUsd) && validMetric(pool?.volume24hUsd) && typeof pool?.providerBlacklisted === "boolean";
+
+export async function observeNetworkWatch(watch, {observe=fetchNetworkMarket, observePool=fetchMeteoraPool} = {}) {
+  if (isMeteora(watch)) {
+    let current = null, status = "UNAVAILABLE";
+    const reasons = [];
+    try {
+      const pool = await observePool(watch.poolAddress);
+      if (observedPool(watch, pool)) {
+        current = pool;
+        if (!completePool(pool)) status = "INCOMPLETE";
+        else {
+          if (pool.tvlUsd < watch.limits.minTvlUsd) reasons.push("POOL_TVL_BELOW_MINIMUM");
+          if (pool.volume24hUsd < watch.limits.minVolume24hUsd) reasons.push("POOL_VOLUME_BELOW_MINIMUM");
+          if (pool.providerBlacklisted) reasons.push("POOL_BLACKLISTED_BY_PROVIDER");
+          if (pool.tokenX?.mint !== watch.baseline.tokenX?.mint || pool.tokenY?.mint !== watch.baseline.tokenY?.mint) reasons.push("POOL_TOKEN_IDENTITY_CHANGED");
+          status = reasons.length ? "REVIEW" : "WITHIN_LIMITS";
+        }
+      }
+    } catch { current = null; }
+    return sealDocument({schema:"cofferhouse.guardian.network-watch-receipt.v1", generatedAt:new Date().toISOString(), target:watch.id,
+      baseline:watch.baseline,current,status,reasons,limits:watch.limits,automatedAction:false},"guardian-network");
+  }
   let current=null, status="UNAVAILABLE", reasons=[];
   try {
     const next=await observe(watch);
@@ -23,13 +49,13 @@ export async function observeNetworkWatch(watch, {observe=fetchNetworkMarket} = 
   return sealDocument({schema:"cofferhouse.guardian.network-watch-receipt.v1", generatedAt:new Date().toISOString(),target:watch.id,
     baseline:watch.baseline,current,status,reasons,limits:watch.limits,automatedAction:false},"guardian-network");
 }
-export async function runNetworkWatches({load=getJson,save=compareAndSetJson,observe=fetchNetworkMarket}={}) {
+export async function runNetworkWatches({load=getJson,save=compareAndSetJson,observe=fetchNetworkMarket,observePool=fetchMeteoraPool}={}) {
   const state=await load(KEY);
   if (!state?.length) return {count:0,saved:false};
-  const next=await Promise.all(state.slice(0,LIMIT).map(async watch=>({...watch,latest:await observeNetworkWatch(watch,{observe})})));
+  const next=await Promise.all(state.slice(0,LIMIT).map(async watch=>({...watch,latest:await observeNetworkWatch(watch,{observe,observePool})})));
   return {count:next.length,saved:await save(KEY,state,next)};
 }
-export function createNetworkWatchHandler({load=getJson,save=compareAndSetJson,observe=fetchNetworkMarket,configured=durableStoreConfigured,token=()=>process.env.SCOUT_OPERATOR_TOKEN}={}) {
+export function createNetworkWatchHandler({load=getJson,save=compareAndSetJson,observe=fetchNetworkMarket,observePool=fetchMeteoraPool,configured=durableStoreConfigured,token=()=>process.env.SCOUT_OPERATOR_TOKEN}={}) {
   return async (request,response)=>{
     response.setHeader("Cache-Control","no-store");
     const expected=token(), raw=request.headers?.authorization;
@@ -41,6 +67,29 @@ export function createNetworkWatchHandler({load=getJson,save=compareAndSetJson,o
       const state=await load(KEY), watches=state ?? [];
       if (request.method==="GET") return response.status(200).json({ok:true,watches});
       const params=new URL(request.url ?? "/", "https://cofferhouse.invalid").searchParams;
+      const poolAddress = request.method === "POST" ? request.body?.poolAddress : request.query?.poolAddress ?? params.get("poolAddress");
+      if (poolAddress != null) {
+        let id;
+        try { id = meteoraPoolIdentity(poolAddress); }
+        catch { return response.status(400).json({ ok:false,error:"Invalid Meteora pool address" }); }
+        const next = watches.filter(w => w.id !== id);
+        if (request.method === "POST") {
+          const { approveBaseline, limits } = request.body;
+          if (approveBaseline !== true || !validMetric(limits?.minTvlUsd) || !validMetric(limits?.minVolume24hUsd)) {
+            return response.status(400).json({ ok:false,error:"Approve a baseline and explicit numeric pool limits" });
+          }
+          if (next.length >= LIMIT) return response.status(409).json({ ok:false,error:"Watch limit reached" });
+          const target = { id, kind:"meteora", poolAddress };
+          const baseline = await observePool(poolAddress);
+          if (!observedPool(target, baseline) || !completePool(baseline) || baseline.providerBlacklisted) {
+            return response.status(422).json({ ok:false,error:"Complete, non-blacklisted pool baseline required" });
+          }
+          next.push({ ...target, limits:{ minTvlUsd:limits.minTvlUsd, minVolume24hUsd:limits.minVolume24hUsd },
+            baseline, approvedAt:new Date().toISOString(), latest:null });
+        }
+        if (!await save(KEY,state,next)) return response.status(409).json({ ok:false,error:"Watch changed; retry" });
+        return response.status(200).json({ ok:true,watchCount:next.length });
+      }
       const chainId=request.method==="POST" ? request.body?.chainId : Number(request.query?.chainId ?? params.get("chainId"));
       const marketId=request.method==="POST" ? request.body?.marketId : request.query?.marketId ?? params.get("marketId");
       let id;
