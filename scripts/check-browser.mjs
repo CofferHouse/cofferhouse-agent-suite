@@ -160,8 +160,14 @@ try {
           providerRates:{supply:"250"},supplyApyPct:null,withdrawableLiquidityUsd:null
         }]} : {ok:true,configured:false,status:"NOT_CONFIGURED",tokens:[]};
       } else if (url.pathname === "/api/guardian/network-watch") {
-        assert.equal(route.request().method(), "POST");
         assert.equal(route.request().headers().authorization, "Bearer browser-test-token");
+        if (route.request().method() === "GET") {
+          return await route.fulfill({ status: 200, json: { ok: true, watches: [
+            { id: "solana:test-pool", kind: "meteora", latest: { status: "REVIEW", generatedAt: recordedAt, reasons: ["POOL_TVL_BELOW_MINIMUM"] } },
+            { id: "eip155:4663:test-market", chainId: 4663, latest: null }
+          ] } });
+        }
+        assert.equal(route.request().method(), "POST");
         const watch = route.request().postDataJSON();
         assert.deepEqual(watch, watch.poolAddress ? {
           poolAddress: positionTarget.pool, approveBaseline: true,
@@ -503,7 +509,7 @@ try {
     await scout.locator('input[name="asset"]').fill("USDG");
     await scout.locator('input[name="minLiquidityUsd"]').fill("2000");
     await scout.locator('input[name="maxUtilizationPct"]').fill("50");
-    await scout.locator('button[type="submit"]').click();
+    await scout.locator('.scout-discovery-form button[type="submit"]').click();
     await scout.locator("tbody tr").waitFor();
     assert.match(await scout.locator("tbody tr").innerText(), /USDG.*8%/s);
     assert.match(await scout.locator("details > summary").first().innerText(), /Robinhood Chain/);
@@ -516,6 +522,13 @@ try {
     await networkWatch.getByRole("button", { name: "Register Guardian watch" }).click();
     await networkWatch.getByText("Guardian watch registered.").waitFor();
     assert.equal(await networkWatch.locator('[name="operatorToken"]').inputValue(), "");
+    await scout.getByText("Guardian watch list", { exact: true }).click();
+    const watchList = scout.locator(".scout-watch-list");
+    await watchList.locator('[name="operatorToken"]').fill("browser-test-token");
+    await watchList.getByRole("button", { name: "Load Guardian watches" }).click();
+    await watchList.getByText(/Solana.*REVIEW.*POOL_TVL_BELOW_MINIMUM/).waitFor();
+    await watchList.getByText(/Robinhood Chain.*Awaiting first review/).waitFor();
+    assert.equal(await watchList.locator('[name="operatorToken"]').inputValue(), "");
     const discoveryDownload = page.waitForEvent("download");
     await scout.locator(".scout-discovery-download").click();
     const discoveryReceipt = JSON.parse(await readFile(await (await discoveryDownload).path(), "utf8"));
@@ -529,7 +542,7 @@ try {
     await scout.locator(".scout-discovery-all").click();
     await Promise.all([solanaSearch, meteoraSearch]);
     await scout.locator("details > summary").filter({ hasText: "Ethereum" }).waitFor();
-    assert.equal(await scout.locator("details > summary").count(), 4);
+    assert.equal(await scout.locator("details > summary").count(), 5);
     await page.locator('.coinbase-market-form button').click();
     await page.locator('.coinbase-paper-form').waitFor();
     await page.locator('.coinbase-paper-form button').click();
