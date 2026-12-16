@@ -54,6 +54,22 @@ export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
         item.textContent = `${network} · ${watch.id} · ${watch.latest?.status ?? "Awaiting first review"}`;
         if (watch.latest?.generatedAt) item.textContent += ` · ${watch.latest.generatedAt}`;
         if (watch.latest?.reasons?.length) item.textContent += ` · ${watch.latest.reasons.join(", ")}`;
+        const limits = watch.limits ?? {};
+        const observed = watch.latest?.current;
+        const metrics = watch.kind === "meteora"
+          ? [["TVL", observed?.tvlUsd, limits.minTvlUsd, " USD", "Minimum"],
+            ["24h volume", observed?.volume24hUsd, limits.minVolume24hUsd, " USD", "Minimum"]]
+          : [["Available liquidity", observed?.liquidityUsd, limits.minLiquidityUsd, " USD", "Minimum"],
+            ["Utilization", observed?.utilizationPct, limits.maxUtilizationPct, "%", "Maximum"]];
+        const readings = output.ownerDocument.createElement("dl");
+        for (const [label, value, limit, unit, bound] of metrics) {
+          const term = output.ownerDocument.createElement("dt");
+          const detail = output.ownerDocument.createElement("dd");
+          term.textContent = label;
+          detail.textContent = `Observed: ${number(value, unit)} · ${bound}: ${number(limit, unit)}`;
+          readings.append(term, detail);
+        }
+        item.append(readings);
         output.append(item);
       }
     } catch {
