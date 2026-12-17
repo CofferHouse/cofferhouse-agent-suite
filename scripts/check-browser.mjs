@@ -526,11 +526,14 @@ try {
     const watchList = scout.locator(".scout-watch-list");
     await watchList.locator('[name="operatorToken"]').fill("browser-test-token");
     await watchList.getByRole("button", { name: "Load Guardian watches" }).click();
-    await watchList.getByText(/Solana.*REVIEW.*POOL_TVL_BELOW_MINIMUM/).waitFor();
+    await watchList.getByText(/Solana.*Requires review.*Pool TVL below minimum/).waitFor();
     await watchList.getByText(/Robinhood Chain.*Awaiting first review/).waitFor();
     await watchList.getByText(/Observed: 20,000 USD · Minimum: 25,000 USD/).waitFor();
     await watchList.getByText(/Observed: — · Maximum: 65%/).waitFor();
     assert.equal(await watchList.locator('[name="operatorToken"]').inputValue(), "");
+    await page.locator("#holder-language").selectOption("es");
+    await watchList.getByText(/Solana.*Requiere revisión.*TVL del pool por debajo del mínimo/).waitFor();
+    await page.locator("#holder-language").selectOption("en");
     const discoveryDownload = page.waitForEvent("download");
     await scout.locator(".scout-discovery-download").click();
     const discoveryReceipt = JSON.parse(await readFile(await (await discoveryDownload).path(), "utf8"));

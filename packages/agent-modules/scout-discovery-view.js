@@ -2,6 +2,22 @@ import { escapeHtml as h } from "../shared/index.js";
 import { discoveryNetworks } from "../arc-data/morpho-discovery.js";
 
 const labels = { FOUND: "Markets found", NO_MATCH: "No match in the scanned markets", UNAVAILABLE: "Data source unavailable" };
+const watchStatus = {
+  "REVIEW": "Requires review",
+  "WITHIN_LIMITS": "Within configured limits",
+  "UNAVAILABLE": "Source unavailable",
+  "INCOMPLETE": "Incomplete reading"
+};
+const watchReason = {
+  "POOL_TVL_BELOW_MINIMUM": "Pool TVL below minimum",
+  "POOL_VOLUME_BELOW_MINIMUM": "Pool volume below minimum",
+  "POOL_BLACKLISTED_BY_PROVIDER": "Pool flagged by provider",
+  "POOL_TOKEN_IDENTITY_CHANGED": "Pool tokens changed",
+  "LIQUIDITY_BELOW_MINIMUM": "Liquidity below minimum",
+  "UTILIZATION_ABOVE_MAXIMUM": "Utilization above maximum",
+  "LISTING_REQUIRES_REVIEW": "Market listing requires review",
+  "ASSET_IDENTITY_CHANGED": "Market assets changed"
+};
 const number = (value, suffix = "") => Number.isFinite(value) ? value.toLocaleString(undefined, {maximumFractionDigits: 2}) + suffix : "—";
 
 function networkWatchForm(network, market) {
@@ -51,9 +67,10 @@ export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
       for (const watch of result.watches) {
         const item = output.ownerDocument.createElement("li");
         const network = watch.kind === "meteora" ? "Solana" : discoveryNetworks.find(entry => entry.id === watch.chainId)?.name ?? "Unknown network";
-        item.textContent = `${network} · ${watch.id} · ${watch.latest?.status ?? "Awaiting first review"}`;
-        if (watch.latest?.generatedAt) item.textContent += ` · ${watch.latest.generatedAt}`;
-        if (watch.latest?.reasons?.length) item.textContent += ` · ${watch.latest.reasons.join(", ")}`;
+        const latest = watch.latest;
+        item.append(`${network} · ${watch.id} · `, latest ? watchStatus[latest.status] ?? "Unknown review status" : "Awaiting first review");
+        if (latest?.generatedAt) item.append(` · ${latest.generatedAt}`);
+        for (const reason of latest?.reasons ?? []) item.append(" · ", watchReason[reason] ?? "Review reason unavailable");
         const limits = watch.limits ?? {};
         const observed = watch.latest?.current;
         const metrics = watch.kind === "meteora"
@@ -66,7 +83,7 @@ export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
           const term = output.ownerDocument.createElement("dt");
           const detail = output.ownerDocument.createElement("dd");
           term.textContent = label;
-          detail.textContent = `Observed: ${number(value, unit)} · ${bound}: ${number(limit, unit)}`;
+          detail.append("Observed", `: ${number(value, unit)} · `, bound, `: ${number(limit, unit)}`);
           readings.append(term, detail);
         }
         item.append(readings);
