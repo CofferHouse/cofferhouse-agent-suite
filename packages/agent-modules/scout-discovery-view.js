@@ -22,6 +22,64 @@ export function guardianWatchControls() {
 }
 
 export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
+  const listForm = root.querySelector(".scout-watch-list");
+  listForm?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = listForm.querySelector("button");
+    const status = listForm.querySelector('[role="status"]');
+    const output = listForm.querySelector("ul");
+    if (button.disabled) return;
+    const tokenField = listForm.elements.namedItem("operatorToken");
+    const token = tokenField.value.trim();
+    tokenField.value = "";
+    output.replaceChildren();
+    if (!token) {
+      status.textContent = "Enter the operator token.";
+      return;
+    }
+    button.disabled = true;
+    status.textContent = "Loading Guardian watches…";
+    try {
+      const response = await fetcher("/api/guardian/network-watch", {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(15000)
+      });
+      const result = await response.json();
+      if (!response.ok || result?.ok !== true || !Array.isArray(result.watches)) throw Error("Watch list unavailable");
+      status.textContent = result.watches.length ? "" : "No Guardian watches registered.";
+      for (const watch of result.watches) {
+        const item = output.ownerDocument.createElement("li");
+        const network = watch.kind === "meteora" ? "Solana" : discoveryNetworks.find(entry => entry.id === watch.chainId)?.name ?? "Unknown network";
+        item.textContent = `${network} · ${watch.id} · ${watch.latest?.status ?? "Awaiting first review"}`;
+        if (watch.latest?.generatedAt) item.textContent += ` · ${watch.latest.generatedAt}`;
+        if (watch.latest?.reasons?.length) item.textContent += ` · ${watch.latest.reasons.join(", ")}`;
+        const limits = watch.limits ?? {};
+        const observed = watch.latest?.current;
+        const metrics = watch.kind === "meteora"
+          ? [["TVL", observed?.tvlUsd, limits.minTvlUsd, " USD", "Minimum"],
+            ["24h volume", observed?.volume24hUsd, limits.minVolume24hUsd, " USD", "Minimum"]]
+          : [["Available liquidity", observed?.liquidityUsd, limits.minLiquidityUsd, " USD", "Minimum"],
+            ["Utilization", observed?.utilizationPct, limits.maxUtilizationPct, "%", "Maximum"]];
+        const readings = output.ownerDocument.createElement("dl");
+        for (const [label, value, limit, unit, bound] of metrics) {
+          const term = output.ownerDocument.createElement("dt");
+          const detail = output.ownerDocument.createElement("dd");
+          term.textContent = label;
+          detail.textContent = `Observed: ${number(value, unit)} · ${bound}: ${number(limit, unit)}`;
+          readings.append(term, detail);
+        }
+        item.append(readings);
+        output.append(item);
+      }
+    } catch {
+      output.replaceChildren();
+      status.textContent = "Could not load Guardian watches. Check the operator token and retry.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   for (const form of root.querySelectorAll(".scout-network-watch")) {
     const submit = form.querySelector('button[type="submit"]');
     const status = form.querySelector('[role="status"]');
@@ -89,6 +147,15 @@ export function scoutDiscoveryHtml(state, solanaResearchLoading = false) {
       ${network.markets.map(m => `<tr><td><strong>${h(m.asset.symbol)}</strong><details><summary>Market identity</summary><code>${h(m.id)}</code><br><code>${h(m.asset.address)}</code>${networkWatchForm(network, m)}</details></td><td>${h(m.collateral?.symbol ?? "—")}</td><td>${h(number(m.supplyApyPct, "%"))}</td><td>${h(number(m.liquidityUsd, " USD"))}</td><td>${h(number(m.utilizationPct, "%"))}</td></tr>`).join("")}
       </tbody></table></div>` : ""}
     </details>`).join("")}
+    <details>
+      <summary>Guardian watch list</summary>
+      <form class="scout-watch-list">
+        <label>Operator token <input name="operatorToken" type="password" autocomplete="off" required></label>
+        <button type="submit">Load Guardian watches</button>
+        <p role="status"></p>
+        <ul></ul>
+      </form>
+    </details>
     <p>Reported APY is variable. Listing is not approval. Operators can register monitoring watches from market details.</p>
   </section>`;
 }
