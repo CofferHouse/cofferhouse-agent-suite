@@ -73,17 +73,18 @@ export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
         for (const reason of latest?.reasons ?? []) item.append(" · ", watchReason[reason] ?? "Review reason unavailable");
         const limits = watch.limits ?? {};
         const observed = watch.latest?.current;
+        const baseline = watch.baseline;
         const metrics = watch.kind === "meteora"
-          ? [["TVL", observed?.tvlUsd, limits.minTvlUsd, " USD", "Minimum"],
-            ["24h volume", observed?.volume24hUsd, limits.minVolume24hUsd, " USD", "Minimum"]]
-          : [["Available liquidity", observed?.liquidityUsd, limits.minLiquidityUsd, " USD", "Minimum"],
-            ["Utilization", observed?.utilizationPct, limits.maxUtilizationPct, "%", "Maximum"]];
+          ? [["TVL", observed?.tvlUsd, baseline?.tvlUsd, limits.minTvlUsd, " USD", "Minimum"],
+            ["24h volume", observed?.volume24hUsd, baseline?.volume24hUsd, limits.minVolume24hUsd, " USD", "Minimum"]]
+          : [["Available liquidity", observed?.liquidityUsd, baseline?.liquidityUsd, limits.minLiquidityUsd, " USD", "Minimum"],
+            ["Utilization", observed?.utilizationPct, baseline?.utilizationPct, limits.maxUtilizationPct, "%", "Maximum"]];
         const readings = output.ownerDocument.createElement("dl");
-        for (const [label, value, limit, unit, bound] of metrics) {
+        for (const [label, value, initial, limit, unit, bound] of metrics) {
           const term = output.ownerDocument.createElement("dt");
           const detail = output.ownerDocument.createElement("dd");
           term.textContent = label;
-          detail.append("Observed", `: ${number(value, unit)} · `, bound, `: ${number(limit, unit)}`);
+          detail.append("Observed", `: ${number(value, unit)} · `, bound, `: ${number(limit, unit)} · `, "Initial reading", `: ${number(initial, unit)}`);
           readings.append(term, detail);
         }
         item.append(readings);

@@ -163,7 +163,7 @@ try {
         assert.equal(route.request().headers().authorization, "Bearer browser-test-token");
         if (route.request().method() === "GET") {
           return await route.fulfill({ status: 200, json: { ok: true, watches: [
-            { id: "solana:test-pool", kind: "meteora", limits: { minTvlUsd: 25000, minVolume24hUsd: 10000 }, latest: { current: { tvlUsd: 20000, volume24hUsd: 15000 }, status: "REVIEW", generatedAt: recordedAt, reasons: ["POOL_TVL_BELOW_MINIMUM"] } },
+            { id: "solana:test-pool", kind: "meteora", baseline: { tvlUsd: 50000, volume24hUsd: 18000 }, limits: { minTvlUsd: 25000, minVolume24hUsd: 10000 }, latest: { current: { tvlUsd: 20000, volume24hUsd: 15000 }, status: "REVIEW", generatedAt: recordedAt, reasons: ["POOL_TVL_BELOW_MINIMUM"] } },
             { id: "eip155:4663:test-market", chainId: 4663, limits: { minLiquidityUsd: 1500, maxUtilizationPct: 65 }, latest: null }
           ] } });
         }
@@ -528,8 +528,8 @@ try {
     await watchList.getByRole("button", { name: "Load Guardian watches" }).click();
     await watchList.getByText(/Solana.*Requires review.*Pool TVL below minimum/).waitFor();
     await watchList.getByText(/Robinhood Chain.*Awaiting first review/).waitFor();
-    await watchList.getByText(/Observed: 20,000 USD · Minimum: 25,000 USD/).waitFor();
-    await watchList.getByText(/Observed: — · Maximum: 65%/).waitFor();
+    await watchList.getByText(/Observed: 20,000 USD · Minimum: 25,000 USD · Initial reading: 50,000 USD/).waitFor();
+    await watchList.getByText(/Observed: — · Maximum: 65% · Initial reading: —/).waitFor();
     assert.equal(await watchList.locator('[name="operatorToken"]').inputValue(), "");
     await page.locator("#holder-language").selectOption("es");
     await watchList.getByText(/Solana.*Requiere revisión.*TVL del pool por debajo del mínimo/).waitFor();
