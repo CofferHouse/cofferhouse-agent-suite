@@ -163,7 +163,7 @@ try {
         assert.equal(route.request().headers().authorization, "Bearer browser-test-token");
         if (route.request().method() === "GET") {
           return await route.fulfill({ status: 200, json: { ok: true, watches: [
-            { id: "solana:test-pool", kind: "meteora", baseline: { tvlUsd: 50000, volume24hUsd: 18000 }, limits: { minTvlUsd: 25000, minVolume24hUsd: 10000 }, latest: { current: { tvlUsd: 20000, volume24hUsd: 15000 }, status: "REVIEW", generatedAt: recordedAt, reasons: ["POOL_TVL_BELOW_MINIMUM"] } },
+            { id: "solana:test-pool", kind: "meteora", baseline: { tvlUsd: 50000, volume24hUsd: 18000 }, limits: { minTvlUsd: 25000, minVolume24hUsd: 10000 }, latest: sealDocument({ schema: "cofferhouse.guardian.network-watch-receipt.v1", target: "solana:test-pool", current: { tvlUsd: 20000, volume24hUsd: 15000 }, status: "REVIEW", generatedAt: recordedAt, reasons: ["POOL_TVL_BELOW_MINIMUM"] }, "guardian-network") },
             { id: "eip155:4663:test-market", chainId: 4663, limits: { minLiquidityUsd: 1500, maxUtilizationPct: 65 }, latest: null }
           ] } });
         }
@@ -530,6 +530,13 @@ try {
     await watchList.getByText(/Robinhood Chain.*Awaiting first review/).waitFor();
     await watchList.getByText(/Observed: 20,000 USD · Minimum: 25,000 USD · Initial reading: 50,000 USD/).waitFor();
     await watchList.getByText(/Observed: — · Maximum: 65% · Initial reading: —/).waitFor();
+    const receiptButton = watchList.getByRole("button", { name: "Download Guardian review receipt" });
+    assert.equal(await receiptButton.count(), 1);
+    const watchDownload = page.waitForEvent("download");
+    await receiptButton.click();
+    const watchReceipt = JSON.parse(await readFile(await (await watchDownload).path(), "utf8"));
+    assert.equal(watchReceipt.target, "solana:test-pool");
+    assert.equal(verifyReceiptDocument(watchReceipt).valid, true);
     assert.equal(await watchList.locator('[name="operatorToken"]').inputValue(), "");
     await page.locator("#holder-language").selectOption("es");
     await watchList.getByText(/Solana.*Requiere revisión.*TVL del pool por debajo del mínimo/).waitFor();

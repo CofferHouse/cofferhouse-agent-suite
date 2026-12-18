@@ -1,4 +1,5 @@
 import { escapeHtml as h } from "../shared/index.js";
+import { downloadScoutReceipt, verifyReceiptDocument } from "../evidence/index.js";
 import { discoveryNetworks } from "../arc-data/morpho-discovery.js";
 
 const labels = { FOUND: "Markets found", NO_MATCH: "No match in the scanned markets", UNAVAILABLE: "Data source unavailable" };
@@ -88,6 +89,14 @@ export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
           readings.append(term, detail);
         }
         item.append(readings);
+        if (latest?.schema === "cofferhouse.guardian.network-watch-receipt.v1" &&
+            latest.target === watch.id && verifyReceiptDocument(latest).valid) {
+          const download = output.ownerDocument.createElement("button");
+          download.type = "button";
+          download.textContent = "Download Guardian review receipt";
+          download.addEventListener("click", () => downloadScoutReceipt(latest));
+          item.append(download);
+        }
         output.append(item);
       }
     } catch {
