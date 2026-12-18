@@ -1254,4 +1254,5 @@ export const holderTranslations = [
 ["Review reason unavailable","无法获取复核原因","確認が必要な理由を取得できません","समीक्षा का कारण उपलब्ध नहीं है","Motivo de revisión no disponible"],
 ["Minimum","最低","最小","न्यूनतम","Mínimo"],
 ["Maximum","最高","最大","अधिकतम","Máximo"],
+["Initial reading", "初始观测值", "初回観測値", "शुरुआती रीडिंग", "Lectura inicial"],
 ];
