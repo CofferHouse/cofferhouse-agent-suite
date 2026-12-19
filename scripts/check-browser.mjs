@@ -535,6 +535,12 @@ try {
     const watchDownload = page.waitForEvent("download");
     await receiptButton.click();
     const watchReceipt = JSON.parse(await readFile(await (await watchDownload).path(), "utf8"));
+    const watchFilter = watchList.locator(".scout-watch-filter");
+    await watchFilter.selectOption("attention");
+    assert.equal(await watchList.locator("li:visible").count(), 1);
+    assert.match(await watchList.locator("li:visible").innerText(), /Solana/);
+    await watchFilter.selectOption("all");
+    assert.equal(await watchList.locator("li:visible").count(), 2);
     assert.equal(watchReceipt.target, "solana:test-pool");
     assert.equal(verifyReceiptDocument(watchReceipt).valid, true);
     assert.equal(await watchList.locator('[name="operatorToken"]').inputValue(), "");

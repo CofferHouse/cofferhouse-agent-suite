@@ -1256,4 +1256,8 @@ export const holderTranslations = [
 ["Maximum","最高","最大","अधिकतम","Máximo"],
 ["Initial reading", "初始观测值", "初回観測値", "शुरुआती रीडिंग", "Lectura inicial"],
 ["Download Guardian review receipt", "下载 Guardian 复核凭证", "Guardian の確認記録をダウンロード", "Guardian समीक्षा रसीद डाउनलोड करें", "Descargar recibo de revisión de Guardian"],
+["Filter Guardian watches","筛选 Guardian 监控","Guardian の監視を絞り込む","Guardian निगरानियाँ फ़िल्टर करें","Filtrar vigilancias de Guardian"],
+["All Guardian watches","所有 Guardian 监控","Guardian の全監視","सभी Guardian निगरानियाँ","Todas las vigilancias de Guardian"],
+["Watches needing attention","需要关注的监控","対応が必要な監視","ध्यान माँगने वाली निगरानियाँ","Vigilancias que requieren atención"],
+["No watches match this filter.","没有符合此筛选条件的监控。","条件に一致する監視はありません。","इस फ़िल्टर से कोई निगरानी मेल नहीं खाती।","Ninguna vigilancia coincide con este filtro."],
 ];
