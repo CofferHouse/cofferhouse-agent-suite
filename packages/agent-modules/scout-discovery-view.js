@@ -40,6 +40,16 @@ export function guardianWatchControls() {
 
 export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
   const listForm = root.querySelector(".scout-watch-list");
+  const filter = listForm?.querySelector(".scout-watch-filter");
+  const applyWatchFilter = () => {
+    for (const item of listForm.querySelectorAll("ul > li")) {
+      item.hidden = filter.value === "attention" && !["REVIEW", "INCOMPLETE", "UNAVAILABLE"].includes(item.dataset.watchStatus);
+    }
+    const empty = listForm.querySelector(".scout-watch-filter-empty");
+    const items = listForm.querySelectorAll("ul > li");
+    empty.hidden = !items.length || [...items].some(item => !item.hidden);
+  };
+  filter?.addEventListener("change", applyWatchFilter);
   listForm?.addEventListener("submit", async event => {
     event.preventDefault();
     const button = listForm.querySelector("button");
@@ -50,6 +60,7 @@ export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
     const token = tokenField.value.trim();
     tokenField.value = "";
     output.replaceChildren();
+    applyWatchFilter();
     if (!token) {
       status.textContent = "Enter the operator token.";
       return;
@@ -69,6 +80,7 @@ export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
         const item = output.ownerDocument.createElement("li");
         const network = watch.kind === "meteora" ? "Solana" : discoveryNetworks.find(entry => entry.id === watch.chainId)?.name ?? "Unknown network";
         const latest = watch.latest;
+        item.dataset.watchStatus = latest?.status ?? "";
         item.append(`${network} · ${watch.id} · `, latest ? watchStatus[latest.status] ?? "Unknown review status" : "Awaiting first review");
         if (latest?.generatedAt) item.append(` · ${latest.generatedAt}`);
         for (const reason of latest?.reasons ?? []) item.append(" · ", watchReason[reason] ?? "Review reason unavailable");
@@ -99,6 +111,7 @@ export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
         }
         output.append(item);
       }
+      applyWatchFilter();
     } catch {
       output.replaceChildren();
       status.textContent = "Could not load Guardian watches. Check the operator token and retry.";
@@ -180,7 +193,14 @@ export function scoutDiscoveryHtml(state, solanaResearchLoading = false) {
         <label>Operator token <input name="operatorToken" type="password" autocomplete="off" required></label>
         <button type="submit">Load Guardian watches</button>
         <p role="status"></p>
+        <label>Filter Guardian watches
+          <select class="scout-watch-filter">
+            <option value="all">All Guardian watches</option>
+            <option value="attention">Watches needing attention</option>
+          </select>
+        </label>
         <ul></ul>
+        <p class="scout-watch-filter-empty" role="status" hidden>No watches match this filter.</p>
       </form>
     </details>
     <p>Reported APY is variable. Listing is not approval. Operators can register monitoring watches from market details.</p>
