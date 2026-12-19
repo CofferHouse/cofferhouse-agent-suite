@@ -1255,4 +1255,5 @@ export const holderTranslations = [
 ["Minimum","最低","最小","न्यूनतम","Mínimo"],
 ["Maximum","最高","最大","अधिकतम","Máximo"],
 ["Initial reading", "初始观测值", "初回観測値", "शुरुआती रीडिंग", "Lectura inicial"],
+["Download Guardian review receipt", "下载 Guardian 复核凭证", "Guardian の確認記録をダウンロード", "Guardian समीक्षा रसीद डाउनलोड करें", "Descargar recibo de revisión de Guardian"],
 ];
