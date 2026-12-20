@@ -68,10 +68,13 @@ try {
       const handlers = new Map();
       window.__qaWalletCalls = [];
       window.ethereum = {
-        request: async ({ method }) => {
+        request: async ({ method, params }) => {
           window.__qaWalletCalls.push(method);
           if (method === "eth_accounts" || method === "eth_requestAccounts") return activeAccount ? [activeAccount] : [];
           if (method === "eth_chainId") return activeChain;
+          if (method === "eth_getBalance" && activeChain === "0x13b2" && params?.[0] === activeAccount && params[1] === "latest") {
+            return "0x8ac7230489e80000";
+          }
           throw new Error(`Unexpected wallet method: ${method}`);
         },
         on(event, callback) { if (!handlers.has(event)) handlers.set(event, new Set()); handlers.get(event).add(callback); },
@@ -156,13 +159,37 @@ try {
           lendingMint:"So11111111111111111111111111111111111111112",observedAt:recordedAt,
           providerRates:{supply:"250"},supplyApyPct:null,withdrawableLiquidityUsd:null
         }]} : {ok:true,configured:false,status:"NOT_CONFIGURED",tokens:[]};
+      } else if (url.pathname === "/api/guardian/network-watch") {
+        assert.equal(route.request().headers().authorization, "Bearer browser-test-token");
+        if (route.request().method() === "GET") {
+          return await route.fulfill({ status: 200, json: { ok: true, watches: [
+            { id: "solana:test-pool", kind: "meteora", baseline: { tvlUsd: 50000, volume24hUsd: 18000 }, limits: { minTvlUsd: 25000, minVolume24hUsd: 10000 }, latest: sealDocument({ schema: "cofferhouse.guardian.network-watch-receipt.v1", target: "solana:test-pool", current: { tvlUsd: 20000, volume24hUsd: 15000 }, status: "REVIEW", generatedAt: recordedAt, reasons: ["POOL_TVL_BELOW_MINIMUM"] }, "guardian-network") },
+            { id: "eip155:4663:test-market", chainId: 4663, limits: { minLiquidityUsd: 1500, maxUtilizationPct: 65 }, latest: null }
+          ] } });
+        }
+        assert.equal(route.request().method(), "POST");
+        const watch = route.request().postDataJSON();
+        assert.deepEqual(watch, watch.poolAddress ? {
+          poolAddress: positionTarget.pool, approveBaseline: true,
+          limits: { minTvlUsd: 25000, minVolume24hUsd: 10000 }
+        } : {
+          chainId: 4663, marketId: market, approveBaseline: true,
+          limits: { minLiquidityUsd: 1500, maxUtilizationPct: 65 }
+        });
+        body = { ok: true, watchCount: 1 };
       } else if (url.pathname === "/api/scout/discovery") {
+        if (url.searchParams.get("chains") === "5042,8453,1,4663") {
+          body = { ok: true, networks: [[5042, "Arc"], [8453, "Base"], [1, "Ethereum"], [4663, "Robinhood Chain"]].map(([id, name]) => ({
+            id, name, status: "NO_MATCH", scanned: 1, observedAt: recordedAt, markets: []
+          })) };
+          return await route.fulfill({ status: 200, json: body });
+        }
         assert.equal(url.searchParams.get("chains"), "4663");
         assert.equal(url.searchParams.get("asset"), "USDG");
         assert.equal(url.searchParams.get("minLiquidityUsd"), "2000");
         assert.equal(url.searchParams.get("maxUtilizationPct"), "50");
         body = {ok:true,networks:[{id:4663,name:"Robinhood Chain",status:"FOUND",scanned:1,observedAt:new Date().toISOString(),markets:[{
-          id:"eip155:4663:morpho-blue:" + market,asset:{symbol:"USDG",address:asset},collateral:null,
+          id:"eip155:4663:morpho-blue:" + market,chainId:4663,marketId:market,asset:{symbol:"USDG",address:asset},collateral:null,
           supplyApyPct:8,liquidityUsd:2000,utilizationPct:50
         }]}]};
       } else if (url.pathname === '/api/coinbase/market') {
@@ -343,9 +370,18 @@ try {
     assert.equal(await venueResearch.locator('.venue-gateway-download').count(),0);failGatewayPool=false;
 
     const meteora=page.locator(".meteora-discovery");
-    await meteora.locator('button[type="submit"]').click();
+    await meteora.locator('.meteora-form button[type="submit"]').click();
     await meteora.locator("tbody tr").waitFor();
     assert.match(await meteora.locator("tbody tr").innerText(),/SOL \/ USDC/);
+    await meteora.getByText("Pool and token identities", { exact: true }).click();
+    const poolWatch = meteora.locator(".scout-network-watch");
+    await poolWatch.locator('[name="minTvlUsd"]').fill("25000");
+    await poolWatch.locator('[name="minVolume24hUsd"]').fill("10000");
+    await poolWatch.locator('[name="operatorToken"]').fill("browser-test-token");
+    await poolWatch.locator('[name="approveBaseline"]').check();
+    await poolWatch.getByRole("button", { name: "Register Guardian watch" }).click();
+    await poolWatch.getByText("Guardian watch registered.").waitFor();
+    assert.equal(await poolWatch.locator('[name="operatorToken"]').inputValue(), "");
     await meteora.locator(".meteora-use-pool").click();
     const positionPanel=page.locator(".meteora-position");
     assert.equal(await positionPanel.locator('input[name="pool"]').inputValue(),positionTarget.pool);
@@ -450,7 +486,7 @@ try {
     assert.equal(meteoraReceipt.observation.candidates[0].positionPnlUsd,null);
     assert.equal(meteoraReceipt.observation.execution.enabled,false);
     failMeteora=true;
-    await meteora.locator('button[type="submit"]').click();
+    await meteora.locator('.meteora-form button[type="submit"]').click();
     await meteora.getByText("Meteora data is unavailable. No pool recommendation was produced.",{exact:true}).waitFor();
     assert.equal(await meteora.locator(".meteora-download").count(),0);
     await page.locator(".solana-refresh").click();
@@ -473,10 +509,44 @@ try {
     await scout.locator('input[name="asset"]').fill("USDG");
     await scout.locator('input[name="minLiquidityUsd"]').fill("2000");
     await scout.locator('input[name="maxUtilizationPct"]').fill("50");
-    await scout.locator('button[type="submit"]').click();
+    await scout.locator('.scout-discovery-form button[type="submit"]').click();
     await scout.locator("tbody tr").waitFor();
     assert.match(await scout.locator("tbody tr").innerText(), /USDG.*8%/s);
     assert.match(await scout.locator("details > summary").first().innerText(), /Robinhood Chain/);
+    await scout.getByText("Market identity", { exact: true }).click();
+    const networkWatch = scout.locator(".scout-network-watch");
+    await networkWatch.locator('[name="liquidity"]').fill("1500");
+    await networkWatch.locator('[name="utilization"]').fill("65");
+    await networkWatch.locator('[name="operatorToken"]').fill("browser-test-token");
+    await networkWatch.locator('[name="approveBaseline"]').check();
+    await networkWatch.getByRole("button", { name: "Register Guardian watch" }).click();
+    await networkWatch.getByText("Guardian watch registered.").waitFor();
+    assert.equal(await networkWatch.locator('[name="operatorToken"]').inputValue(), "");
+    await scout.getByText("Guardian watch list", { exact: true }).click();
+    const watchList = scout.locator(".scout-watch-list");
+    await watchList.locator('[name="operatorToken"]').fill("browser-test-token");
+    await watchList.getByRole("button", { name: "Load Guardian watches" }).click();
+    await watchList.getByText(/Solana.*Requires review.*Pool TVL below minimum/).waitFor();
+    await watchList.getByText(/Robinhood Chain.*Awaiting first review/).waitFor();
+    await watchList.getByText(/Observed: 20,000 USD · Minimum: 25,000 USD · Initial reading: 50,000 USD/).waitFor();
+    await watchList.getByText(/Observed: — · Maximum: 65% · Initial reading: —/).waitFor();
+    const receiptButton = watchList.getByRole("button", { name: "Download Guardian review receipt" });
+    assert.equal(await receiptButton.count(), 1);
+    const watchDownload = page.waitForEvent("download");
+    await receiptButton.click();
+    const watchReceipt = JSON.parse(await readFile(await (await watchDownload).path(), "utf8"));
+    const watchFilter = watchList.locator(".scout-watch-filter");
+    await watchFilter.selectOption("attention");
+    assert.equal(await watchList.locator("li:visible").count(), 1);
+    assert.match(await watchList.locator("li:visible").innerText(), /Solana/);
+    await watchFilter.selectOption("all");
+    assert.equal(await watchList.locator("li:visible").count(), 2);
+    assert.equal(watchReceipt.target, "solana:test-pool");
+    assert.equal(verifyReceiptDocument(watchReceipt).valid, true);
+    assert.equal(await watchList.locator('[name="operatorToken"]').inputValue(), "");
+    await page.locator("#holder-language").selectOption("es");
+    await watchList.getByText(/Solana.*Requiere revisión.*TVL del pool por debajo del mínimo/).waitFor();
+    await page.locator("#holder-language").selectOption("en");
     const discoveryDownload = page.waitForEvent("download");
     await scout.locator(".scout-discovery-download").click();
     const discoveryReceipt = JSON.parse(await readFile(await (await discoveryDownload).path(), "utf8"));
@@ -485,6 +555,12 @@ try {
     assert.equal(discoveryReceipt.networks[0].markets[0].id, `eip155:4663:morpho-blue:${market}`);
     discoveryReceipt.networks[0].markets[0].supplyApyPct = 99;
     assert.equal(verifyReceiptDocument(discoveryReceipt).valid, false);
+    const solanaSearch = page.waitForRequest(request => new URL(request.url()).pathname === "/api/scout/solana");
+    const meteoraSearch = page.waitForRequest(request => new URL(request.url()).pathname === "/api/scout/meteora");
+    await scout.locator(".scout-discovery-all").click();
+    await Promise.all([solanaSearch, meteoraSearch]);
+    await scout.locator("details > summary").filter({ hasText: "Ethereum" }).waitFor();
+    assert.equal(await scout.locator("details > summary").count(), 5);
     await page.locator('.coinbase-market-form button').click();
     await page.locator('.coinbase-paper-form').waitFor();
     await page.locator('.coinbase-paper-form button').click();
@@ -519,6 +595,22 @@ try {
     assert.equal(portfolioReads, 1);
     assert.match(await portfolio.innerText(), /Morpho/);
     assert.match(await portfolio.innerText(), /Partial results from the first page/);
+    const gasForm = portfolio.locator(".arc-gas-reserve");
+    await portfolio.getByText("USDC available after gas reserve", { exact: true }).click();
+    await gasForm.locator('[name="reserve"]').fill("0,25");
+    await gasForm.getByRole("button", { name: "Check Arc balance" }).click();
+    await gasForm.getByText(/Available after reserve: 9\.750000 USDC/).waitFor();
+    await page.locator("#holder-language").selectOption("es");
+    await gasForm.getByText(/Disponible después de la reserva: 9\.750000 USDC/).waitFor();
+    await gasForm.locator('[name="reserve"]').fill("11");
+    assert.equal(await gasForm.locator("output").innerText(), "");
+    await gasForm.getByRole("button", { name: "Consultar saldo en Arc" }).click();
+    await gasForm.getByText(/Disponible después de la reserva: 0\.000000 USDC/).waitFor();
+    assert.match(await gasForm.locator("output").innerText(), /Faltan 1\.000000 USDC para cubrir la reserva de gas/);
+    const gasWalletCalls = await page.evaluate(() => window.__qaWalletCalls);
+    assert.equal(gasWalletCalls.filter(method => method === "eth_getBalance").length, 2);
+    assert.ok(gasWalletCalls.every(method => ["eth_accounts", "eth_requestAccounts", "eth_chainId", "eth_getBalance"].includes(method)));
+    await page.locator("#holder-language").selectOption("en");
     await page.locator(".gateway-balances").click();
     await page.waitForFunction(() => document.querySelector('[aria-labelledby="gateway-title"]')?.textContent.includes("2.000000 USDC"));
     assert.match(await page.locator(".gateway-assets").innerText(), /0\.00000002 cirBTC/);
