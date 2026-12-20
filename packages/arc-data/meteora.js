@@ -38,3 +38,19 @@ export async function fetchMeteoraPools({ fetcher = globalThis.fetch, timeoutMs 
     return { status: "UNAVAILABLE", pools: [], sampled: null, source: "Meteora DLMM Data API" };
   }
 }
+
+export function meteoraPoolIdentity(address) {
+  if (!isSolanaPublicKey(address)) throw Error("Invalid Meteora pool address");
+  return `solana:mainnet:meteora-dlmm:${address}`;
+}
+
+export async function fetchMeteoraPool(address, { fetcher = globalThis.fetch, timeoutMs = 10000 } = {}) {
+  const id = meteoraPoolIdentity(address);
+  const response = await fetcher(`https://dlmm.datapi.meteora.ag/pools/${address}`, {
+    method: "GET", redirect: "error", headers: { Accept: "application/json" }, signal: AbortSignal.timeout(timeoutMs)
+  });
+  if (!response.ok) throw Error("Meteora pool unavailable");
+  const [pool] = normalizeMeteoraPools({ current_page: 1, data: [await response.json()] });
+  if (pool.id !== id) throw Error("Wrong Meteora pool");
+  return pool;
+}
