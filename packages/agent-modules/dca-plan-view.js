@@ -45,6 +45,13 @@ export function mountDcaPlan() {
   const csv = form.querySelector("[data-dca-csv]");
   const monthlyCsv = form.querySelector("[data-dca-monthly-csv]");
   const months = document.querySelector("[data-dca-months]");
+  const fileInput = document.querySelector("[data-dca-import]");
+  const importStatus = document.querySelector("[data-dca-import-status]");
+  let importRequest = 0;
+  const clearImportStatus = () => {
+    importRequest++;
+    importStatus.textContent = "";
+  };
   const details = form.closest("details");
   details.addEventListener("toggle", () => { expanded = details.open; });
   for (const [name, value] of Object.entries(draft)) {
@@ -109,6 +116,7 @@ export function mountDcaPlan() {
     }
   };
   const clear = () => {
+    clearImportStatus();
     plan = undefined;
     errorMessage = "";
     draw();
@@ -124,6 +132,7 @@ export function mountDcaPlan() {
   });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
+    clearImportStatus();
     draft = readDraft();
     plan = undefined;
     errorMessage = "";
@@ -135,20 +144,17 @@ export function mountDcaPlan() {
     draw();
   });
   draw();
-  const fileInput = document.querySelector("[data-dca-import]");
-  const importStatus = document.querySelector("[data-dca-import-status]");
-  let importRequest = 0;
   fileInput.addEventListener("change", async () => {
     const file = fileInput.files[0];
     fileInput.value = "";
     if (!file) return;
-    const request = ++importRequest;
-    const previousDraft = draft;
-    const previousPlan = plan;
+    clearImportStatus();
+    const request = importRequest;
+    const isCurrent = () => form.isConnected && request === importRequest;
     try {
       if (file.size > 131_072) throw Error("The saved plan exceeds 128 KiB.");
       const contents = await file.text();
-      if (request !== importRequest || !form.isConnected || draft !== previousDraft || plan !== previousPlan) return;
+      if (!isCurrent()) return;
       const inputs = readDcaPlanInputs(JSON.parse(contents));
       const restored = previewDcaPlan(inputs);
       draft = inputs;
@@ -158,7 +164,7 @@ export function mountDcaPlan() {
       draw();
       importStatus.textContent = "Saved plan opened and schedule recalculated.";
     } catch {
-      if (request === importRequest) importStatus.textContent = "Could not open this file as a CofferHouse DCA plan.";
+      if (isCurrent()) importStatus.textContent = "Could not open this file as a CofferHouse DCA plan.";
     }
   });
   const saveFile = (contents, type, filename) => {
