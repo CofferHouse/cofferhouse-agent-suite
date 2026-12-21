@@ -1012,7 +1012,7 @@ try {
     }
     for (const [name, value] of Object.entries({
       asset: "ETH", amountUsdc: "10", monthlyCapUsdc: "15",
-      feeUsdc: "0.25", availableUsdc: "10.25",
+      feeUsdc: "0,25", availableUsdc: "10,25",
       startDate: "2027-01-30", endDate: "2027-02-01"
     })) await dca.locator(`[name="${name}"]`).fill(value);
     await dca.getByRole("button", { name: "Preview plan" }).click();
