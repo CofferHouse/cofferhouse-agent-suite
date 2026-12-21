@@ -3,10 +3,10 @@ const schema = "cofferhouse.dca-plan-preview.v1";
 const intervalDays = { daily: 1, weekly: 7, fortnightly: 14 };
 
 function usdcAmount(value, allowZero = false) {
-  if (typeof value !== "string" || !/^(0|[1-9]\d{0,6})(\.\d{1,6})?$/.test(value)) {
+  if (typeof value !== "string" || !/^(0|[1-9]\d{0,6})([.,]\d{1,6})?$/.test(value)) {
     throw new RangeError("Use USDC amounts with up to six decimal places.");
   }
-  const [whole, fraction = ""] = value.split(".");
+  const [whole, fraction = ""] = value.split(/[.,]/);
   const amount = BigInt(whole) * 1_000_000n + BigInt(fraction.padEnd(6, "0"));
   if (amount === 0n && !allowZero) throw new RangeError("USDC amounts must be greater than zero.");
   return amount;
