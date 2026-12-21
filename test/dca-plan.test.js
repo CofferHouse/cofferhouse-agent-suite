@@ -84,3 +84,18 @@ test("monthly CSV exports exact micro-USDC amounts and distinguishes unknown cov
   assert.match(dcaMonthlyCsv(funded), /2028-03,100001,200002,2,100003,0\r\n/);
   assert.match(dcaMonthlyCsv(previewDcaPlan(inputs)), /2028-02,200002,200002,0,200002,\r\n/);
 });
+
+test("DCA decimal comma inputs produce the same exact plan and CSV as points", () => {
+  const comma = previewDcaPlan({
+    ...inputs, amountUsdc: "0,100001", monthlyCapUsdc: "0,200002",
+    feeUsdc: "0,000002", availableUsdc: "0,200006"
+  });
+  const point = previewDcaPlan({
+    ...inputs, amountUsdc: "0.100001", monthlyCapUsdc: "0.200002",
+    feeUsdc: "0.000002", availableUsdc: "0.200006"
+  });
+  assert.deepEqual(comma, point);
+  assert.equal(dcaMonthlyCsv(comma), dcaMonthlyCsv(point));
+  assert.throws(() => previewDcaPlan({ ...inputs, amountUsdc: "1,234.56" }), /six decimal/);
+  assert.throws(() => previewDcaPlan({ ...inputs, feeUsdc: "0,0000001" }), /six decimal/);
+});
