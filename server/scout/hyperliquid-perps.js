@@ -2,7 +2,7 @@ const endpoint = "https://api.hyperliquid.xyz/info";
 const sampleLimit = 10;
 const decimal = /^-?\d+(?:\.\d+)?$/;
 
-export function normalizeHyperliquidPerps(payload, observedAt) {
+export function normalizeHyperliquidPerps(payload, observedAt, limit = sampleLimit) {
   const [metadata, contexts] = Array.isArray(payload) ? payload : [];
   const universe = metadata?.universe;
   if (!Array.isArray(universe) || !Array.isArray(contexts) || universe.length !== contexts.length || !universe.length) {
@@ -38,8 +38,33 @@ export function normalizeHyperliquidPerps(payload, observedAt) {
     scope: "default perpetual DEX",
     observedAt,
     marketCount: markets.length,
-    markets: markets.slice(0, sampleLimit)
+    markets: markets.slice(0, limit)
   };
+}
+
+async function fetchPerpetualSnapshot(fetcher, now, limit) {
+  const upstream = await fetcher(endpoint, {
+    method: "POST",
+    redirect: "error",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ type: "metaAndAssetCtxs" }),
+    signal: AbortSignal.timeout(10000)
+  });
+  if (!upstream.ok) throw new Error("Hyperliquid Info API unavailable");
+  return normalizeHyperliquidPerps(await upstream.json(), now().toISOString(), limit);
+}
+
+export function hyperliquidWatchIdentity(symbol) {
+  if (typeof symbol !== "string" || !/^[A-Za-z0-9@._+-]{1,64}$/.test(symbol)) throw new Error("Invalid Hyperliquid market symbol");
+  return `hyperliquid:default:perpetual:${symbol}`;
+}
+
+export async function fetchHyperliquidPerpetual(symbol, { fetcher = globalThis.fetch, now = () => new Date() } = {}) {
+  const id = hyperliquidWatchIdentity(symbol);
+  const observation = await fetchPerpetualSnapshot(fetcher, now, Infinity);
+  const market = observation.markets.find(candidate => candidate.symbol === symbol);
+  if (!market) throw new Error("Hyperliquid market unavailable");
+  return { ...market, id, venue: observation.venue, observedAt: observation.observedAt };
 }
 
 export function createHyperliquidPerpsHandler({ fetcher = globalThis.fetch, now = () => new Date() } = {}) {
@@ -48,15 +73,7 @@ export function createHyperliquidPerpsHandler({ fetcher = globalThis.fetch, now 
     if (request.method !== "GET") return response.status(405).json({ ok: false, error: "Method not allowed" });
 
     try {
-      const upstream = await fetcher(endpoint, {
-        method: "POST",
-        redirect: "error",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "metaAndAssetCtxs" }),
-        signal: AbortSignal.timeout(10000)
-      });
-      if (!upstream.ok) throw new Error("Hyperliquid Info API unavailable");
-      const observation = normalizeHyperliquidPerps(await upstream.json(), now().toISOString());
+      const observation = await fetchPerpetualSnapshot(fetcher, now, sampleLimit);
       if (!observation.marketCount) throw new Error("Hyperliquid returned no valid perpetual markets");
       return response.status(200).json({ ok: true, observation });
     } catch {

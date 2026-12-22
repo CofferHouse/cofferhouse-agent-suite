@@ -10,6 +10,8 @@ const watchStatus = {
   "INCOMPLETE": "Incomplete reading"
 };
 const watchReason = {
+  FUNDING_ABOVE_MAXIMUM: "Absolute funding rate above maximum",
+  OPEN_INTEREST_BELOW_MINIMUM: "Open interest below minimum",
   "POOL_TVL_BELOW_MINIMUM": "Pool TVL below minimum",
   "POOL_VOLUME_BELOW_MINIMUM": "Pool volume below minimum",
   "POOL_BLACKLISTED_BY_PROVIDER": "Pool flagged by provider",
@@ -78,7 +80,7 @@ export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
       status.textContent = result.watches.length ? "" : "No Guardian watches registered.";
       for (const watch of result.watches) {
         const item = output.ownerDocument.createElement("li");
-        const network = watch.kind === "meteora" ? "Solana" : discoveryNetworks.find(entry => entry.id === watch.chainId)?.name ?? "Unknown network";
+        const network = watch.kind === "hyperliquid" ? "Hyperliquid" : watch.kind === "meteora" ? "Solana" : discoveryNetworks.find(entry => entry.id === watch.chainId)?.name ?? "Unknown network";
         const latest = watch.latest;
         item.dataset.watchStatus = latest?.status ?? "";
         item.append(`${network} · ${watch.id} · `, latest ? watchStatus[latest.status] ?? "Unknown review status" : "Awaiting first review");
@@ -87,7 +89,10 @@ export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
         const limits = watch.limits ?? {};
         const observed = watch.latest?.current;
         const baseline = watch.baseline;
-        const metrics = watch.kind === "meteora"
+        const metrics = watch.kind === "hyperliquid"
+          ? [["Absolute funding rate (fraction)", observed?.fundingRate?.replace(/^-/, ""), baseline?.fundingRate?.replace(/^-/, ""), limits.maxAbsFundingRate, "", "Maximum"],
+            ["Open interest (base units)", observed?.openInterestBaseUnits, baseline?.openInterestBaseUnits, limits.minOpenInterestBaseUnits, "", "Minimum"]]
+          : watch.kind === "meteora"
           ? [["TVL", observed?.tvlUsd, baseline?.tvlUsd, limits.minTvlUsd, " USD", "Minimum"],
             ["24h volume", observed?.volume24hUsd, baseline?.volume24hUsd, limits.minVolume24hUsd, " USD", "Minimum"]]
           : [["Available liquidity", observed?.liquidityUsd, baseline?.liquidityUsd, limits.minLiquidityUsd, " USD", "Minimum"],
@@ -97,7 +102,8 @@ export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
           const term = output.ownerDocument.createElement("dt");
           const detail = output.ownerDocument.createElement("dd");
           term.textContent = label;
-          detail.append("Observed", `: ${number(value, unit)} · `, bound, `: ${number(limit, unit)} · `, "Initial reading", `: ${number(initial, unit)}`);
+          const format = unit ? amount => number(amount, unit) : amount => amount == null ? "—" : String(amount);
+          detail.append("Observed", `: ${format(value)} · `, bound, `: ${format(limit)} · `, "Initial reading", `: ${format(initial)}`);
           readings.append(term, detail);
         }
         item.append(readings);

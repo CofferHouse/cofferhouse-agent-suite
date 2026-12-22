@@ -1269,4 +1269,7 @@ export const holderTranslations = [
 ["Funding rate (fraction)","资金费率（小数）","資金調達率（小数）","फ़ंडिंग दर (दशमलव)","Tasa de funding (decimal)"],
 ["Open interest (base units)","未平仓量（基础资产单位）","建玉（基軸資産の単位）","खुले अनुबंध (मूल परिसंपत्ति की इकाइयाँ)","Interés abierto (unidades del activo)"],
 ["24h notional volume","24 小时名义成交量","24時間想定元本取引高","24 घंटे का नोशनल वॉल्यूम","Volumen nocional de 24 h"],
+["Absolute funding rate (fraction)","资金费率绝对值（小数）","資金調達率の絶対値（小数）","फ़ंडिंग दर का निरपेक्ष मान (दशमलव)","Valor absoluto del funding (decimal)"],
+["Absolute funding rate above maximum","资金费率绝对值超过上限","資金調達率の絶対値が上限を超過","फ़ंडिंग दर का निरपेक्ष मान अधिकतम से ऊपर है","El valor absoluto del funding supera el máximo"],
+["Open interest below minimum","未平仓量低于下限","建玉が下限未満","खुले अनुबंध न्यूनतम से कम हैं","Interés abierto por debajo del mínimo"],
 ];
