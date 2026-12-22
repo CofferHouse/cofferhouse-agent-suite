@@ -177,6 +177,10 @@ try {
           limits: { minLiquidityUsd: 1500, maxUtilizationPct: 65 }
         });
         body = { ok: true, watchCount: 1 };
+      } else if (url.pathname === "/api/scout/hyperliquid-perps") {
+        assert.equal(route.request().method(), "GET");
+        body = { ok: true, observation: { venue: "Hyperliquid", marketType: "perpetual", observedAt: recordedAt,
+          markets: [{ symbol: "BTC", markPrice: "45103.9", fundingRate: "-0.0000125", openInterestBaseUnits: "48593.3737", volume24hNotional: "3113346439.28" }] } };
       } else if (url.pathname === "/api/scout/discovery") {
         if (url.searchParams.get("chains") === "5042,8453,1,4663") {
           body = { ok: true, networks: [[5042, "Arc"], [8453, "Base"], [1, "Ethereum"], [4663, "Robinhood Chain"]].map(([id, name]) => ({
@@ -369,6 +373,10 @@ try {
     await venueResearch.getByText('Gateway pool evidence is unavailable. Previous evidence was cleared.',{exact:true}).waitFor();
     assert.equal(await venueResearch.locator('.venue-gateway-download').count(),0);failGatewayPool=false;
 
+    const hyperliquid = page.locator(".hyperliquid-research");
+    await hyperliquid.getByRole("button", { name: "Refresh Hyperliquid markets" }).click();
+    await hyperliquid.getByRole("rowheader", { name: "BTC" }).waitFor();
+    assert.match(await hyperliquid.locator("tbody").innerText(), /45103\.9.*-0\.0000125.*48593\.3737/s);
     const meteora=page.locator(".meteora-discovery");
     await meteora.locator('.meteora-form button[type="submit"]').click();
     await meteora.locator("tbody tr").waitFor();
