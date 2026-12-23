@@ -105,3 +105,30 @@ test("Meteora watch registers an exact Solana pool and records threshold changes
  assert.deepEqual(state[0].latest.reasons,["POOL_TVL_BELOW_MINIMUM"]);
  assert.equal((await observeNetworkWatch(state[0],{observePool:async()=>({})})).status,"UNAVAILABLE");
 });
+
+test("Guardian registers a Hyperliquid market and reviews it in the scheduler", async () => {
+ const symbol = "ETH";
+ const id = "hyperliquid:default:perpetual:ETH";
+ let state = null;
+ let fundingRate = "0.0001", openInterestBaseUnits = "200";
+ const load = async () => state;
+ const save = async (_key, expected, next) => { assert.equal(expected, state); state = next; return true; };
+ const observePerpetual = async requested => {
+  assert.equal(requested, symbol);
+  return { id, symbol, venue: "Hyperliquid", fundingRate, openInterestBaseUnits };
+ };
+ const handler = createNetworkWatchHandler({ load, save, observePerpetual, configured: () => true, token: () => "test" });
+ const response = { setHeader() {}, status(code) { this.code = code; return this; }, json() { return this; } };
+ await handler({ method: "POST", headers: { authorization: "Bearer test" }, body: {
+  hyperliquidSymbol: symbol, approveBaseline: true, limits: { maxAbsFundingRate: 0.0002, minOpenInterestBaseUnits: 100 }
+ } }, response);
+ assert.equal(response.code, 200);
+ assert.equal(state[0].baseline.fundingRate, "0.0001");
+ fundingRate = "-0.0003";
+ openInterestBaseUnits = "90";
+ assert.deepEqual(await runNetworkWatches({ load, save, observePerpetual }), { count: 1, saved: true });
+ assert.equal(state[0].latest.status, "REVIEW");
+ assert.deepEqual(state[0].latest.reasons, ["FUNDING_ABOVE_MAXIMUM", "OPEN_INTEREST_BELOW_MINIMUM"]);
+ assert.equal(verifyReceiptDocument(state[0].latest).valid, true);
+ assert.equal((await observeNetworkWatch(state[0], { observePerpetual: async () => ({ id: "wrong" }) })).status, "UNAVAILABLE");
+});

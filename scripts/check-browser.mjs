@@ -169,7 +169,10 @@ try {
         }
         assert.equal(route.request().method(), "POST");
         const watch = route.request().postDataJSON();
-        assert.deepEqual(watch, watch.poolAddress ? {
+        assert.deepEqual(watch, watch.hyperliquidSymbol ? {
+          hyperliquidSymbol: "BTC", approveBaseline: true,
+          limits: { maxAbsFundingRate: 0.0002, minOpenInterestBaseUnits: 100 }
+        } : watch.poolAddress ? {
           poolAddress: positionTarget.pool, approveBaseline: true,
           limits: { minTvlUsd: 25000, minVolume24hUsd: 10000 }
         } : {
@@ -377,6 +380,15 @@ try {
     await hyperliquid.getByRole("button", { name: "Refresh Hyperliquid markets" }).click();
     await hyperliquid.getByRole("rowheader", { name: "BTC" }).waitFor();
     assert.match(await hyperliquid.locator("tbody").innerText(), /45103\.9.*-0\.0000125.*48593\.3737/s);
+    await hyperliquid.getByText("Watch with Guardian", { exact: true }).click();
+    const perpWatch = hyperliquid.locator(".scout-network-watch");
+    await perpWatch.locator('[name="funding"]').fill("0.0002");
+    await perpWatch.locator('[name="openInterest"]').fill("100");
+    await perpWatch.locator('[name="operatorToken"]').fill("browser-test-token");
+    await perpWatch.locator('[name="approveBaseline"]').check();
+    await perpWatch.getByRole("button", { name: "Register Guardian watch" }).click();
+    await perpWatch.getByText("Guardian watch registered.").waitFor();
+    assert.equal(await perpWatch.locator('[name="operatorToken"]').inputValue(), "");
     const meteora=page.locator(".meteora-discovery");
     await meteora.locator('.meteora-form button[type="submit"]').click();
     await meteora.locator("tbody tr").waitFor();

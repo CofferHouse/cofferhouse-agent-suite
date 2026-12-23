@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { compareAndSetJson, durableStoreConfigured, getJson } from "../_redis.js";
 import { fetchNetworkMarket, networkMarketIdentity } from "../../packages/arc-data/morpho-network-target.js";
 import { fetchMeteoraPool, meteoraPoolIdentity } from "../../packages/arc-data/meteora.js";
+import { fetchHyperliquidPerpetual, hyperliquidWatchIdentity } from "../scout/hyperliquid-perps.js";
 import { sealDocument } from "../../packages/evidence/index.js";
 const KEY = "cofferhouse:guardian:network-markets:v1";
 const LIMIT = 3;
@@ -11,7 +12,29 @@ const observedPool = (watch, pool) => pool?.id === watch.id && pool?.address ===
 const validMetric = value => Number.isFinite(value) && value >= 0;
 const completePool = pool => validMetric(pool?.tvlUsd) && validMetric(pool?.volume24hUsd) && typeof pool?.providerBlacklisted === "boolean";
 
-export async function observeNetworkWatch(watch, {observe=fetchNetworkMarket, observePool=fetchMeteoraPool} = {}) {
+const observedPerpetual = (watch, market) => market?.id === watch.id && market?.symbol === watch.hyperliquidSymbol && market?.venue === "Hyperliquid";
+const hasDecimalMetric = value => typeof value === "string" && /^-?\d+(?:\.\d+)?$/.test(value) && Number.isFinite(Number(value));
+const completePerpetual = market => hasDecimalMetric(market?.fundingRate) && hasDecimalMetric(market?.openInterestBaseUnits) && Number(market.openInterestBaseUnits) >= 0;
+
+export async function observeNetworkWatch(watch, {observe=fetchNetworkMarket, observePool=fetchMeteoraPool, observePerpetual=fetchHyperliquidPerpetual} = {}) {
+  if (watch.kind === "hyperliquid") {
+    let current = null, status = "UNAVAILABLE";
+    const reasons = [];
+    try {
+      const market = await observePerpetual(watch.hyperliquidSymbol);
+      if (observedPerpetual(watch, market)) {
+        current = market;
+        if (!completePerpetual(market)) status = "INCOMPLETE";
+        else {
+          if (Math.abs(Number(market.fundingRate)) > watch.limits.maxAbsFundingRate) reasons.push("FUNDING_ABOVE_MAXIMUM");
+          if (Number(market.openInterestBaseUnits) < watch.limits.minOpenInterestBaseUnits) reasons.push("OPEN_INTEREST_BELOW_MINIMUM");
+          status = reasons.length ? "REVIEW" : "WITHIN_LIMITS";
+        }
+      }
+    } catch { current = null; }
+    return sealDocument({schema:"cofferhouse.guardian.network-watch-receipt.v1", generatedAt:new Date().toISOString(), target:watch.id,
+      baseline:watch.baseline,current,status,reasons,limits:watch.limits,automatedAction:false},"guardian-network");
+  }
   if (isMeteora(watch)) {
     let current = null, status = "UNAVAILABLE";
     const reasons = [];
@@ -49,13 +72,13 @@ export async function observeNetworkWatch(watch, {observe=fetchNetworkMarket, ob
   return sealDocument({schema:"cofferhouse.guardian.network-watch-receipt.v1", generatedAt:new Date().toISOString(),target:watch.id,
     baseline:watch.baseline,current,status,reasons,limits:watch.limits,automatedAction:false},"guardian-network");
 }
-export async function runNetworkWatches({load=getJson,save=compareAndSetJson,observe=fetchNetworkMarket,observePool=fetchMeteoraPool}={}) {
+export async function runNetworkWatches({load=getJson,save=compareAndSetJson,observe=fetchNetworkMarket,observePool=fetchMeteoraPool,observePerpetual=fetchHyperliquidPerpetual}={}) {
   const state=await load(KEY);
   if (!state?.length) return {count:0,saved:false};
-  const next=await Promise.all(state.slice(0,LIMIT).map(async watch=>({...watch,latest:await observeNetworkWatch(watch,{observe,observePool})})));
+  const next=await Promise.all(state.slice(0,LIMIT).map(async watch=>({...watch,latest:await observeNetworkWatch(watch,{observe,observePool,observePerpetual})})));
   return {count:next.length,saved:await save(KEY,state,next)};
 }
-export function createNetworkWatchHandler({load=getJson,save=compareAndSetJson,observe=fetchNetworkMarket,observePool=fetchMeteoraPool,configured=durableStoreConfigured,token=()=>process.env.SCOUT_OPERATOR_TOKEN}={}) {
+export function createNetworkWatchHandler({load=getJson,save=compareAndSetJson,observe=fetchNetworkMarket,observePool=fetchMeteoraPool,observePerpetual=fetchHyperliquidPerpetual,configured=durableStoreConfigured,token=()=>process.env.SCOUT_OPERATOR_TOKEN}={}) {
   return async (request,response)=>{
     response.setHeader("Cache-Control","no-store");
     const expected=token(), raw=request.headers?.authorization;
@@ -67,6 +90,29 @@ export function createNetworkWatchHandler({load=getJson,save=compareAndSetJson,o
       const state=await load(KEY), watches=state ?? [];
       if (request.method==="GET") return response.status(200).json({ok:true,watches});
       const params=new URL(request.url ?? "/", "https://cofferhouse.invalid").searchParams;
+      const hyperliquidSymbol = request.method === "POST" ? request.body?.hyperliquidSymbol : request.query?.hyperliquidSymbol ?? params.get("hyperliquidSymbol");
+      if (hyperliquidSymbol != null) {
+        let id;
+        try { id = hyperliquidWatchIdentity(hyperliquidSymbol); }
+        catch { return response.status(400).json({ok:false,error:"Invalid Hyperliquid market symbol"}); }
+        const next = watches.filter(watch => watch.id !== id);
+        if (request.method === "POST") {
+          const {approveBaseline,limits} = request.body;
+          if (approveBaseline !== true || !validMetric(limits?.maxAbsFundingRate) || !validMetric(limits?.minOpenInterestBaseUnits)) {
+            return response.status(400).json({ok:false,error:"Approve a baseline and explicit numeric perpetual market limits"});
+          }
+          if (next.length >= LIMIT) return response.status(409).json({ok:false,error:"Watch limit reached"});
+          const target = {id,kind:"hyperliquid",hyperliquidSymbol};
+          const baseline = await observePerpetual(hyperliquidSymbol);
+          if (!observedPerpetual(target, baseline) || !completePerpetual(baseline)) {
+            return response.status(422).json({ok:false,error:"Complete Hyperliquid baseline required"});
+          }
+          next.push({...target,limits:{maxAbsFundingRate:limits.maxAbsFundingRate,minOpenInterestBaseUnits:limits.minOpenInterestBaseUnits},
+            baseline,approvedAt:new Date().toISOString(),latest:null});
+        }
+        if (!await save(KEY,state,next)) return response.status(409).json({ok:false,error:"Watch changed; retry"});
+        return response.status(200).json({ok:true,watchCount:next.length});
+      }
       const poolAddress = request.method === "POST" ? request.body?.poolAddress : request.query?.poolAddress ?? params.get("poolAddress");
       if (poolAddress != null) {
         let id;
