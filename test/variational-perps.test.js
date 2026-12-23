@@ -1,0 +1,17 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { normalizeVariationalPerps } from "../server/scout/variational-perps.js";
+
+test("Omni research preserves interval funding, distinguishes missing rates and excludes swaps", () => {
+  const btc = { ticker: "BTC-PERP", contract_type: "perpetual", mark_price: "100", volume_24h: "900",
+    funding: { interval_seconds: 14400, last: { annualized_rate: "0.1095", interval_rate: "0.000050" } } };
+  const result = normalizeVariationalPerps({ listings: [
+    { ...btc, ticker: "ETH-PERP", funding: null, volume_24h: "20" },
+    { ...btc, ticker: "XAU-SWAP", contract_type: "swap", volume_24h: "9999" },
+    btc
+  ] }, "2026-12-23T00:00:00Z");
+  assert.deepEqual(result.markets.map(m => [m.symbol, m.fundingIntervalRate, m.fundingIntervalSeconds]), [
+    ["BTC-PERP", "0.000050", 14400], ["ETH-PERP", null, null]
+  ]);
+  assert.throws(() => normalizeVariationalPerps({ listings: [] }, "2026-12-23T00:00:00Z"));
+});
