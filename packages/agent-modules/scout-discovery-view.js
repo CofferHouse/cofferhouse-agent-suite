@@ -23,6 +23,13 @@ const watchReason = {
 };
 const number = (value, suffix = "") => Number.isFinite(value) ? value.toLocaleString(undefined, {maximumFractionDigits: 2}) + suffix : "—";
 
+export function formatFundingPercent(value) {
+  const rate = value == null || value === "" ? NaN : Number(value);
+  return Number.isFinite(rate)
+    ? new Intl.NumberFormat("en-US", { style: "percent", maximumSignificantDigits: 15 }).format(rate)
+    : "—";
+}
+
 function networkWatchForm(network, market) {
   if (!/^0x[0-9a-f]{64}$/i.test(market.marketId ?? "") || market.chainId !== network.id ||
       !Number.isFinite(market.liquidityUsd) || !Number.isFinite(market.utilizationPct)) return "";
@@ -90,7 +97,7 @@ export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
         const observed = watch.latest?.current;
         const baseline = watch.baseline;
         const metrics = watch.kind === "hyperliquid"
-          ? [["Absolute funding rate (fraction)", observed?.fundingRate?.replace(/^-/, ""), baseline?.fundingRate?.replace(/^-/, ""), limits.maxAbsFundingRate, "", "Maximum"],
+          ? [["Absolute funding rate (%)", formatFundingPercent(observed?.fundingRate?.replace(/^-/, "")), formatFundingPercent(baseline?.fundingRate?.replace(/^-/, "")), formatFundingPercent(limits.maxAbsFundingRate), "", "Maximum"],
             ["Open interest (base units)", observed?.openInterestBaseUnits, baseline?.openInterestBaseUnits, limits.minOpenInterestBaseUnits, "", "Minimum"]]
           : watch.kind === "meteora"
           ? [["TVL", observed?.tvlUsd, baseline?.tvlUsd, limits.minTvlUsd, " USD", "Minimum"],
@@ -142,7 +149,7 @@ export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
 
       const target = form.dataset.hyperliquidSymbol
         ? { hyperliquidSymbol: form.dataset.hyperliquidSymbol, limits: {
-          maxAbsFundingRate: Number(fields.get("funding")),
+          maxAbsFundingRate: Number(fields.get("funding")) / 100,
           minOpenInterestBaseUnits: Number(fields.get("openInterest"))
         } }
         : form.dataset.pool
