@@ -28,14 +28,19 @@ export function normalizeVariationalPerps(payload, observedAt) {
   return { venue: "Variational Omni", marketType: "perpetual", observedAt, marketCount: markets.length, markets: markets.slice(0, 10) };
 }
 
+export async function fetchVariationalPerps({ fetcher = globalThis.fetch, now = () => new Date() } = {}) {
+  const upstream = await fetcher(endpoint, { redirect: "error", signal: AbortSignal.timeout(10000) });
+  if (!upstream.ok) throw new Error("Omni API unavailable");
+  const payload = await upstream.json();
+  return normalizeVariationalPerps(payload, now().toISOString());
+}
+
 export function createVariationalPerpsHandler({ fetcher = globalThis.fetch, now = () => new Date() } = {}) {
   return async (request, response) => {
     response.setHeader("Cache-Control", "no-store");
     if (request.method !== "GET") return response.status(405).json({ ok: false, error: "Method not allowed" });
     try {
-      const upstream = await fetcher(endpoint, { redirect: "error", signal: AbortSignal.timeout(10000) });
-      if (!upstream.ok) throw new Error("Omni API unavailable");
-      const observation = normalizeVariationalPerps(await upstream.json(), now().toISOString());
+      const observation = await fetchVariationalPerps({ fetcher, now });
       return response.status(200).json({ ok: true, observation });
     } catch {
       return response.status(502).json({ ok: false, error: "Variational Omni market data unavailable" });

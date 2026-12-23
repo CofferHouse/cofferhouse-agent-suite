@@ -6,7 +6,8 @@ export const defaultAlertPreferences = Object.freeze({
   liquidityDeterioration: true,
   utilizationRisk: true,
   apyChange: false,
-  guardianAttention: true
+  guardianAttention: true,
+  variationalFunding: false
 });
 
 export function normalizeAlertPreferences(value = {}) {
@@ -61,6 +62,7 @@ export function createTelegramSubscription({ pendingLink, chatId, telegramUserId
 }
 
 export function telegramAlertCategories(alert) {
+  if (alert?.schema === "cofferhouse.guardian.variational-funding.v1") return ["variationalFunding"];
   if (alert?.schema === "cofferhouse.guardian.agent-alert.v1") return ["guardianAttention"];
   if (alert?.schema !== "cofferhouse.scout.agent-alert.v1") return [];
   const categories = new Set();

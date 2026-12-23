@@ -321,6 +321,7 @@ function render() {
               <label><input type="checkbox" name="utilizationRisk" ${telegramAlertState.preferences.utilizationRisk ? "checked" : ""}> Utilization risk</label>
               <label><input type="checkbox" name="apyChange" ${telegramAlertState.preferences.apyChange ? "checked" : ""}> Material APY changes</label>
               <label><input type="checkbox" name="guardianAttention" ${telegramAlertState.preferences.guardianAttention ? "checked" : ""}> Guardian requires attention</label>
+              <label><input type="checkbox" name="variationalFunding" ${telegramAlertState.preferences.variationalFunding ? "checked" : ""}> Variational Omni funding (daily, 0.10% absolute 24h equivalent)</label>
             </fieldset>
             <button type="submit" ${!telegramAlertState.readiness?.configured || !holderIdentity.isArc || telegramAlertState.mode === "signing" ? "disabled" : ""}>${telegramAlertState.mode === "signing" ? "WAITING FOR SIGNATURE…" : telegramAlertState.mode === "connected" ? "SAVE ALERT PREFERENCES" : !telegramAlertState.readiness?.configured ? "AVAILABLE AFTER BOT ACTIVATION" : !holderIdentity.isArc ? "CONNECT ARC WALLET FIRST" : "CONNECT TELEGRAM"}</button>
             ${telegramAlertState.mode === "connected" ? `<button class="holder-alert-disconnect" type="button">DISCONNECT TELEGRAM</button>` : ""}
