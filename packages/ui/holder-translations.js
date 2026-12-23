@@ -1260,4 +1260,13 @@ export const holderTranslations = [
 ["All Guardian watches","所有 Guardian 监控","Guardian の全監視","सभी Guardian निगरानियाँ","Todas las vigilancias de Guardian"],
 ["Watches needing attention","需要关注的监控","対応が必要な監視","ध्यान माँगने वाली निगरानियाँ","Vigilancias que requieren atención"],
 ["No watches match this filter.","没有符合此筛选条件的监控。","条件に一致する監視はありません。","इस फ़िल्टर से कोई निगरानी मेल नहीं खाती।","Ninguna vigilancia coincide con este filtro."],
+["Hyperliquid · Perpetual markets","Hyperliquid · 永续市场","Hyperliquid · 無期限先物市場","Hyperliquid · परपेचुअल बाज़ार","Hyperliquid · Mercados perpetuos"],
+["Top 10 markets by 24h volume on the default perpetual venue.","默认永续市场中按 24 小时成交量排列的前十个市场。","標準の無期限先物市場における24時間取引高上位10銘柄。","डिफ़ॉल्ट परपेचुअल प्लेटफ़ॉर्म पर 24 घंटे के वॉल्यूम के आधार पर शीर्ष 10 बाज़ार।","Los 10 mercados con mayor volumen de 24 h en el DEX principal de perpetuos."],
+["Refresh Hyperliquid markets","刷新 Hyperliquid 市场","Hyperliquid 市場を更新","Hyperliquid बाज़ार अपडेट करें","Actualizar mercados de Hyperliquid"],
+["Checking Hyperliquid…","正在查询 Hyperliquid…","Hyperliquid を確認中…","Hyperliquid की जाँच हो रही है…","Consultando Hyperliquid…"],
+["Hyperliquid market data is unavailable.","Hyperliquid 市场数据不可用。","Hyperliquid の市場データを取得できません。","Hyperliquid का बाज़ार डेटा उपलब्ध नहीं है।","Los datos de mercado de Hyperliquid no están disponibles."],
+["Mark price","标记价格","マーク価格","मार्क मूल्य","Precio de marca"],
+["Funding rate (fraction)","资金费率（小数）","資金調達率（小数）","फ़ंडिंग दर (दशमलव)","Tasa de funding (decimal)"],
+["Open interest (base units)","未平仓量（基础资产单位）","建玉（基軸資産の単位）","खुले अनुबंध (मूल परिसंपत्ति की इकाइयाँ)","Interés abierto (unidades del activo)"],
+["24h notional volume","24 小时名义成交量","24時間想定元本取引高","24 घंटे का नोशनल वॉल्यूम","Volumen nocional de 24 h"],
 ];
