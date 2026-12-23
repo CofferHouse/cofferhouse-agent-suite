@@ -1,6 +1,7 @@
 import arcPortfolioHandler from "../server/agent/arc-portfolio.js";
 import aiControlsHandler from "../server/agent/ai-controls.js";
 import lighterSizeHandler from "../server/strategy/lighter-size.js";
+import variationalPerpsHandler from "../server/scout/variational-perps.js";
 import hyperliquidPerpsHandler from "../server/scout/hyperliquid-perps.js";
 import lighterRobinhoodHandler from "../server/scout/lighter-robinhood.js";
 import gatewayMeteoraHandler from "../server/scout/gateway-meteora.js";
@@ -48,6 +49,7 @@ const routes = new Map([
   ["/api/strategy/lighter-size", lighterSizeHandler],
   ["/api/scout/lighter-robinhood", lighterRobinhoodHandler],
   ["/api/scout/hyperliquid-perps", hyperliquidPerpsHandler],
+  ["/api/scout/variational-perps", variationalPerpsHandler],
   ["/api/scout/gateway-meteora", gatewayMeteoraHandler],
   ["/api/scout/solana-transaction-fees", solanaFeeHandler],
   ["/api/scout/meteora-history", meteoraHistoryHandler],
