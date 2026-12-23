@@ -129,7 +129,7 @@ export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
   for (const form of root.querySelectorAll(".scout-network-watch")) {
     const submit = form.querySelector('button[type="submit"]');
     const status = form.querySelector('[role="status"]');
-    form.addEventListener("submit", async event => {
+    form.onsubmit = async event => {
       event.preventDefault();
       if (submit.disabled || !form.reportValidity()) return;
       const fields = new FormData(form);
@@ -140,7 +140,12 @@ export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
         return;
       }
 
-      const target = form.dataset.pool
+      const target = form.dataset.hyperliquidSymbol
+        ? { hyperliquidSymbol: form.dataset.hyperliquidSymbol, limits: {
+          maxAbsFundingRate: Number(fields.get("funding")),
+          minOpenInterestBaseUnits: Number(fields.get("openInterest"))
+        } }
+        : form.dataset.pool
         ? { poolAddress: form.dataset.pool, limits: {
           minTvlUsd: Number(fields.get("minTvlUsd")),
           minVolume24hUsd: Number(fields.get("minVolume24hUsd"))
@@ -167,7 +172,7 @@ export function mountScoutNetworkWatches(root, fetcher = globalThis.fetch) {
       } finally {
         submit.disabled = false;
       }
-    });
+    };
   }
 }
 

@@ -1272,4 +1272,7 @@ export const holderTranslations = [
 ["Absolute funding rate (fraction)","资金费率绝对值（小数）","資金調達率の絶対値（小数）","फ़ंडिंग दर का निरपेक्ष मान (दशमलव)","Valor absoluto del funding (decimal)"],
 ["Absolute funding rate above maximum","资金费率绝对值超过上限","資金調達率の絶対値が上限を超過","फ़ंडिंग दर का निरपेक्ष मान अधिकतम से ऊपर है","El valor absoluto del funding supera el máximo"],
 ["Open interest below minimum","未平仓量低于下限","建玉が下限未満","खुले अनुबंध न्यूनतम से कम हैं","Interés abierto por debajo del mínimo"],
+["Watch with Guardian","使用 Guardian 监控","Guardian で監視する","Guardian से निगरानी करें","Vigilar con Guardian"],
+["Maximum absolute funding (fraction)","资金费率绝对值上限（小数）","資金調達率の絶対値上限（小数）","फ़ंडिंग का अधिकतम निरपेक्ष मान (दशमलव)","Funding absoluto máximo (decimal)"],
+["Minimum open interest (base units)","最低未平仓量（基础资产单位）","最小建玉（基軸資産の単位）","न्यूनतम खुले अनुबंध (मूल परिसंपत्ति की इकाइयाँ)","Interés abierto mínimo (unidades del activo)"],
 ];

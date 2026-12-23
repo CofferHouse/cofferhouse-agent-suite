@@ -1,4 +1,15 @@
 import { escapeHtml as h } from "../shared/index.js";
+import { guardianWatchControls, mountScoutNetworkWatches } from "./scout-discovery-view.js";
+
+function watchForm(symbol) {
+  return `<details><summary>Watch with Guardian</summary>
+    <form class="scout-network-watch" data-hyperliquid-symbol="${h(symbol)}" method="post">
+      <label>Maximum absolute funding (fraction) <input name="funding" type="number" min="0" step="any" required></label>
+      <label>Minimum open interest (base units) <input name="openInterest" type="number" min="0" step="any" required></label>
+      ${guardianWatchControls()}
+    </form>
+  </details>`;
+}
 
 export function hyperliquidHtml(state) {
   const { mode, observation } = state;
@@ -9,13 +20,14 @@ export function hyperliquidHtml(state) {
     <p role="status">${mode === "loading" ? "Checking Hyperliquid…" : mode === "error" ? "Hyperliquid market data is unavailable." : ""}</p>
     ${observation ? `<p><span>Source</span> Hyperliquid Info API · <span>Observed at</span> <time datetime="${h(observation.observedAt)}" data-no-translate>${h(observation.observedAt)}</time></p>
     <div class="vault-exposure-scroll">
-      <table><thead><tr><th>Market</th><th>Mark price</th><th>Funding rate (fraction)</th><th>Open interest (base units)</th><th>24h notional volume</th></tr></thead>
-      <tbody>${observation.markets.map(market => `<tr data-no-translate><th scope="row">${h(market.symbol)}</th><td>${h(market.markPrice)}</td><td>${h(market.fundingRate)}</td><td>${h(market.openInterestBaseUnits)}</td><td>${h(market.volume24hNotional)}</td></tr>`).join("")}</tbody></table>
+      <table><thead><tr><th>Market</th><th>Mark price</th><th>Funding rate (fraction)</th><th>Open interest (base units)</th><th>24h notional volume</th><th>Guardian</th></tr></thead>
+      <tbody>${observation.markets.map(market => `<tr><th scope="row" data-no-translate>${h(market.symbol)}</th><td data-no-translate>${h(market.markPrice)}</td><td data-no-translate>${h(market.fundingRate)}</td><td data-no-translate>${h(market.openInterestBaseUnits)}</td><td data-no-translate>${h(market.volume24hNotional)}</td><td>${watchForm(market.symbol)}</td></tr>`).join("")}</tbody></table>
     </div>` : ""}
   </section>`;
 }
 
 export function mountHyperliquid(panel, state, { fetcher, redraw }) {
+  mountScoutNetworkWatches(panel.querySelector(".hyperliquid-research"), fetcher);
   panel.querySelector(".hyperliquid-refresh").addEventListener("click", async () => {
     if (state.mode === "loading") return;
     Object.assign(state, { mode: "loading", observation: null });
