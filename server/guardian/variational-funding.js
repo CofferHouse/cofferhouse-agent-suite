@@ -2,7 +2,8 @@ import { telegramConfigured } from "../_notify.js";
 import { deliverSubscriberAlert, loadTelegramSubscriptions } from "../_subscriber-alerts.js";
 import { fetchVariationalPerps } from "../scout/variational-perps.js";
 
-const secondsPerDay = 86400;
+import { variationalFunding24h } from "../../packages/agent-modules/variational-view.js";
+
 const threshold = 0.001;
 const formatPercent = new Intl.NumberFormat("en-US", {
   style: "percent", maximumSignificantDigits: 6, signDisplay: "exceptZero"
@@ -10,10 +11,9 @@ const formatPercent = new Intl.NumberFormat("en-US", {
 
 export function createVariationalFundingAlert(observation) {
   const matches = observation.markets.flatMap(({ symbol, fundingIntervalSeconds, fundingIntervalRate }) => {
-    if (fundingIntervalRate === null || fundingIntervalSeconds === null) return [];
-    const intervalRate = Number(fundingIntervalRate);
-    const dailyRate = intervalRate * secondsPerDay / fundingIntervalSeconds;
-    return Math.abs(dailyRate) >= threshold ? [{ symbol, fundingIntervalSeconds, intervalRate, dailyRate }] : [];
+    const dailyRate = variationalFunding24h(fundingIntervalRate, fundingIntervalSeconds);
+    return dailyRate !== null && Math.abs(dailyRate) >= threshold
+      ? [{ symbol, fundingIntervalSeconds, intervalRate: Number(fundingIntervalRate), dailyRate }] : [];
   }).sort((a, b) => Math.abs(b.dailyRate) - Math.abs(a.dailyRate));
   if (!matches.length) return null;
 

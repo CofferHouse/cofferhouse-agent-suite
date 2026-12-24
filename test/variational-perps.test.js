@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { variationalHtml } from "../packages/agent-modules/variational-view.js";
 import { normalizeVariationalPerps } from "../server/scout/variational-perps.js";
 
 test("Omni research preserves interval funding, distinguishes missing rates and excludes swaps", () => {
@@ -14,4 +15,18 @@ test("Omni research preserves interval funding, distinguishes missing rates and 
     ["BTC-PERP", "0.000050", 14400], ["ETH-PERP", null, null]
   ]);
   assert.throws(() => normalizeVariationalPerps({ listings: [] }, "2026-12-23T00:00:00Z"));
+});
+
+test("Scout shows signed 24h funding equivalents and preserves missing rates", () => {
+  const row = { symbol: "BTC", markPrice: "100", volume24hUsdc: "50", fundingIntervalSeconds: 3600 };
+  const markets = [
+    { ...row, fundingIntervalRate: "-0.00005" },
+    { ...row, symbol: "ETH", fundingIntervalRate: null },
+    { ...row, symbol: "SOL", fundingIntervalRate: "0" }
+  ];
+  const html = variationalHtml({ mode: "ready", observation: { markets } });
+  assert.match(html, /Funding equivalent per 24h/);
+  assert.match(html, /-0\.12%/);
+  assert.match(html, /ETH<\/th><td>100<\/td><td>—<\/td><td>3600<\/td><td>—/);
+  assert.match(html, /SOL<\/th><td>100<\/td><td>0%<\/td><td>3600<\/td><td>0%/);
 });
