@@ -1,7 +1,14 @@
 import { escapeHtml as h } from "../shared/index.js";
 const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumSignificantDigits: 15 });
-const formatFundingPercent = value => typeof value === "string" && Number.isFinite(Number(value))
+const formatFundingPercent = value => value !== null && Number.isFinite(Number(value))
   ? percent.format(Number(value)) : "—";
+
+export function variationalFunding24h(rate, intervalSeconds) {
+  if (typeof rate !== "string" || !rate.trim() || !Number.isFinite(Number(rate)) ||
+      !Number.isSafeInteger(intervalSeconds) || intervalSeconds <= 0) return null;
+  const dailyRate = Number(rate) * (86400 / intervalSeconds);
+  return Number.isFinite(dailyRate) ? dailyRate : null;
+}
 
 export function variationalHtml(state) {
   const observation = state.observation;
@@ -10,8 +17,8 @@ export function variationalHtml(state) {
     <button type="button" class="variational-refresh" ${state.mode === "loading" ? "disabled" : ""}>Refresh Omni perpetual markets</button>
     <p role="status">${state.mode === "loading" ? "Checking Omni…" : state.mode === "error" ? "Omni market data is unavailable." : ""}</p>
     ${observation ? `<p><span>Source</span> Variational Omni API · <span>Observed at</span> <time data-no-translate>${h(observation.observedAt)}</time></p>
-    <div class="vault-exposure-scroll"><table><thead><tr><th>Market</th><th>Mark price</th><th>Funding per interval</th><th>Funding interval (seconds)</th><th>24h volume (USDC)</th></tr></thead>
-    <tbody>${observation.markets.map(m => `<tr data-no-translate><th scope="row">${h(m.symbol)}</th><td>${h(m.markPrice)}</td><td>${h(formatFundingPercent(m.fundingIntervalRate))}</td><td>${h(m.fundingIntervalSeconds ?? "—")}</td><td>${h(m.volume24hUsdc)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+    <div class="vault-exposure-scroll"><table><thead><tr><th>Market</th><th>Mark price</th><th>Funding per interval</th><th>Funding interval (seconds)</th><th>Funding equivalent per 24h</th><th>24h volume (USDC)</th></tr></thead>
+    <tbody>${observation.markets.map(m => `<tr data-no-translate><th scope="row">${h(m.symbol)}</th><td>${h(m.markPrice)}</td><td>${h(formatFundingPercent(m.fundingIntervalRate))}</td><td>${h(m.fundingIntervalSeconds ?? "—")}</td><td>${h(formatFundingPercent(variationalFunding24h(m.fundingIntervalRate, m.fundingIntervalSeconds)))}</td><td>${h(m.volume24hUsdc)}</td></tr>`).join("")}</tbody></table></div><p>The 24h equivalent assumes the last published funding rate stays constant.</p>` : ""}
   </section>`;
 }
 
