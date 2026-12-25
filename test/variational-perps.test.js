@@ -30,3 +30,17 @@ test("Scout shows signed 24h funding equivalents and preserves missing rates", (
   assert.match(html, /ETH<\/th><td>100<\/td><td>—<\/td><td>3600<\/td><td>—/);
   assert.match(html, /SOL<\/th><td>100<\/td><td>0%<\/td><td>3600<\/td><td>0%/);
 });
+
+test("Scout sorts daily funding in both directions with missing rates last", () => {
+  const row = { markPrice: "100", volume24hUsdc: "50", fundingIntervalSeconds: 3600 };
+  const observation = { markets: [
+    { ...row, symbol: "MISSING", fundingIntervalRate: null },
+    { ...row, symbol: "NEGATIVE", fundingIntervalRate: "-0.00005" },
+    { ...row, symbol: "POSITIVE", fundingIntervalRate: "0.00005" },
+    { ...row, symbol: "ZERO", fundingIntervalRate: "0" }
+  ] };
+  const symbols = order => [...variationalHtml({ observation, order }).matchAll(/scope="row">([^<]+)/g)].map(match => match[1]);
+  assert.deepEqual(symbols(undefined), ["MISSING", "NEGATIVE", "POSITIVE", "ZERO"]);
+  assert.deepEqual(symbols("funding-high"), ["POSITIVE", "ZERO", "NEGATIVE", "MISSING"]);
+  assert.deepEqual(symbols("funding-low"), ["NEGATIVE", "ZERO", "POSITIVE", "MISSING"]);
+});
