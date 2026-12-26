@@ -3,6 +3,9 @@ import { escapeHtml as h } from "../shared/index.js";
 const topics = [["fed", "Federal Reserve"], ["inflation", "Inflation"], ["bitcoin", "Bitcoin"], ["ethereum", "Ethereum"]];
 const price = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 2 });
 
+const changeFormat = new Intl.NumberFormat("en-US", { signDisplay: "exceptZero", maximumFractionDigits: 2 });
+const formatChange = value => Number.isFinite(value) ? `${changeFormat.format(value * 100)} pp` : "—";
+
 export function predictionMarketsHtml({ mode, topic, observation }) {
   return `<section class="gateway-panel" aria-labelledby="prediction-markets-title">
     <h3 id="prediction-markets-title">Polymarket · Prediction markets</h3>
@@ -13,12 +16,12 @@ export function predictionMarketsHtml({ mode, topic, observation }) {
     <p role="status">${mode === "loading" ? "Reading Polymarket…" : mode === "error" ? "Polymarket data is unavailable." : ""}</p>
     ${observation ? `<p>Observed at <time datetime="${h(observation.observedAt)}">${h(observation.observedAt)}</time></p>
       ${observation.markets.length ? `<div class="vault-exposure-scroll"><table>
-        <thead><tr><th scope="col">Market and rules</th><th scope="col">Yes price</th><th scope="col">No price</th><th scope="col">End date (UTC)</th></tr></thead>
+        <thead><tr><th scope="col">Market and rules</th><th scope="col">Yes price</th><th scope="col">No price</th><th scope="col">24h price change</th><th scope="col">End date (UTC)</th></tr></thead>
         <tbody>${observation.markets.map(market => `<tr>
           <th scope="row"><a href="https://polymarket.com/event/${encodeURIComponent(market.eventSlug)}" target="_blank" rel="noopener noreferrer">${h(market.question)}</a></th>
-          <td>${price.format(market.yesPrice)}</td><td>${price.format(market.noPrice)}</td><td>${h(market.endAt)}</td>
+          <td>${price.format(market.yesPrice)}</td><td>${price.format(market.noPrice)}</td><td>${formatChange(market.priceChange24h)}</td><td>${h(market.endAt)}</td>
         </tr>`).join("")}</tbody></table></div>
-        <p>Percentages reflect Polymarket prices at the time of observation.</p>` : "<p>No open binary markets found in this sample.</p>"}` : ""}
+        <p>Polymarket reports the 24h price change. Missing changes appear as —.</p>` : "<p>No open binary markets found in this sample.</p>"}` : ""}
   </section>`;
 }
 
