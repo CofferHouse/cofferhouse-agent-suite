@@ -33,9 +33,11 @@ export function normalizePredictionMarkets(events, observedAt) {
       const end = Date.parse(market.endDate);
       if (!Number.isFinite(end) || end <= Date.parse(observedAt)) continue;
       const volume = Number(market.volume24hr);
+      const change = market.oneDayPriceChange;
       markets.set(market.id, {
         question: market.question, eventSlug: event.slug,
         yesPrice: prices[yes], noPrice: prices[no], endAt: new Date(end).toISOString(),
+        priceChange24h: Number.isFinite(change) && Math.abs(change) <= 1 ? change : null,
         volume24h: Number.isFinite(volume) && volume >= 0 ? volume : 0
       });
     }
