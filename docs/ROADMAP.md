@@ -132,3 +132,27 @@ Detailed delivered behavior, operator configuration and remaining gates: [AI con
 | Memberships and rewards | The contracts repo tracks the existing collection and the rewards rehearsal. | Verify membership and levels directly onchain in Holder Center. Reconcile the recorded rewards claim before activation. |
 | Guardian and network coverage | Circle Gateway retains a distinct view. Scout has read-only market tools. | Validate Telegram delivery and Meteora data in their own release tracks. Extend coverage only after each network's source checks pass. |
 | The Big Coffer | Treasury prototype and partial exit rehearsals are tracked in the vault repository. | Verify full exits and Arc integration before independent review and any allocation. |
+
+## Agent and bot delivery priorities — 2026-12-14
+
+Scout's public health and status endpoints reported an operational scheduled
+cycle, durable memory, independent Arc RPC verification and official Uniswap
+quotes. The latest public cycle verified 11 markets and reported WATCH.
+Outbound alerts were disabled. These observations are a point-in-time check.
+
+| Order | Work | Acceptance criteria |
+| --- | --- | --- |
+| 1 | Guardian personal Telegram pilot | Link an opted-in test wallet to a private chat, send one test alert, confirm retries do not duplicate it, and confirm disconnect stops delivery. Keep a digest and per-category thresholds as follow-up. |
+| 2 | Action Center Arc fee preview | Start with a USDC transfer on Arc Testnet. Display amount, fee estimate, source, timestamp and remaining USDC. Report unavailable or stale estimates without presenting zero as a fee. Leave the current manual reserve available. |
+| 3 | DCA and Grid paper evaluation | Record scheduled versus simulated fills, cash, fees and slippage. Compare with a fixed baseline and reconcile missing price data. Publish the simulated ledger before evaluating execution providers. |
+| 4 | LP and wallet monitoring | Reconcile Meteora position cashflows and claimed versus pending fees. Compare against simply holding the starting inventory. Evaluate a Zerion webhook as a refresh signal, with confirmation from the underlying source for material alerts. |
+| 5 | Cross-chain route preview | Extend CCTP observation with a read-only Arc/Solana route preview showing source, destination, estimated costs and settlement stages. Verify supported chains and exact route capabilities before proposing a transfer. |
+
+Provider references: [Telegram Bot API](https://core.telegram.org/bots/api#setwebhook),
+[Arc gas estimation](https://docs.infura.io/reference/arc/json-rpc-methods/eth_estimategas/),
+[Zerion Arc data](https://zerion.io/api/arc/),
+[Meteora DLMM Data API](https://github.com/MeteoraAg/docs/blob/main/developer-guides/dlmm/api-reference/overview.mdx),
+[Circle CCTP supported chains](https://developers.circle.com/cctp/concepts/supported-chains-and-domains).
+[Jupiter Trigger V2](https://developers.jup.ag/docs/trigger/index) is a future
+Solana DCA execution candidate. Its vault deposit and cancellation/withdrawal
+lifecycle require a separate custody and authorization review.
