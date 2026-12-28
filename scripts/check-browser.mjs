@@ -379,10 +379,10 @@ try {
     const hyperliquid = page.locator(".hyperliquid-research");
     await hyperliquid.getByRole("button", { name: "Refresh Hyperliquid markets" }).click();
     await hyperliquid.getByRole("rowheader", { name: "BTC" }).waitFor();
-    assert.match(await hyperliquid.locator("tbody").innerText(), /45103\.9.*-0\.0000125.*48593\.3737/s);
+    assert.match(await hyperliquid.locator("tbody").innerText(), /45103\.9.*-0\.00125%.*48593\.3737/s);
     await hyperliquid.getByText("Watch with Guardian", { exact: true }).click();
     const perpWatch = hyperliquid.locator(".scout-network-watch");
-    await perpWatch.locator('[name="funding"]').fill("0.0002");
+    await perpWatch.locator('[name="funding"]').fill("0.02");
     await perpWatch.locator('[name="openInterest"]').fill("100");
     await perpWatch.locator('[name="operatorToken"]').fill("browser-test-token");
     await perpWatch.locator('[name="approveBaseline"]').check();
