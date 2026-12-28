@@ -38,14 +38,17 @@ async function runPilot(provider, journal) {
     const { network, amount, scheme } = quote.terms;
     if (quote.status !== 402 || network !== terms.network || scheme !== terms.scheme ||
         !/^[1-9]\d{0,5}$/.test(amount) || BigInt(amount) > spendLimit) return { status: "quote-rejected" };
-    // This in-memory journal models a reservation made before authorization.
-    entry = { network, amount, state: "reserved" };
-    journal.set(purchaseId, entry);
-    const authorization = await provider.authorize();
-    try {
-      await provider.purchase(purchaseId, authorization);
-    } catch {
-      // A timeout says nothing about whether funds moved.
+    // Read and reserve synchronously after the quote. Another attempt may have reserved while we waited.
+    entry = journal.get(purchaseId);
+    if (!entry) {
+      entry = { network, amount, state: "reserved" };
+      journal.set(purchaseId, entry);
+      const authorization = await provider.authorize();
+      try {
+        await provider.purchase(purchaseId, authorization);
+      } catch {
+        // A timeout says nothing about whether funds moved.
+      }
     }
   }
 
@@ -82,4 +85,16 @@ test("x402 pilot rejects a quote above the spending limit and a mismatched netwo
     assert.equal((await runPilot(provider, new Map())).status, "quote-rejected");
     assert.deepEqual(provider.counts, { authorizations: 0, settlements: 0 });
   }
+});
+
+test("x402 pilot shares one reservation across simultaneous retries", async () => {
+  const provider = fixture();
+  const journal = new Map();
+  const attempts = await Promise.all(
+    Array.from({ length: 5 }, () => runPilot(provider, journal))
+  );
+  assert.ok(attempts.some(attempt => attempt.status === "delivered"));
+  assert.ok(attempts.every(attempt => ["delivered", "needs-reconciliation"].includes(attempt.status)));
+  assert.equal((await runPilot(provider, journal)).status, "delivered");
+  assert.deepEqual(provider.counts, { authorizations: 1, settlements: 1 });
 });
