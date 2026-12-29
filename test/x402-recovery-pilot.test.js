@@ -1,17 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createX402ReservationStore } from "../server/_x402-reservations.js";
 
 const purchaseId = "scout-testnet-quote-1";
 const spendLimit = 10_000n; // 0.01 USDC in this fixture's six-decimal units.
 const terms = { network: "eip155:5042002", scheme: "exact", amount: "10000" };
 
 function fixture({ quoted = terms, hideStatus = false } = {}) {
+  let quoteAvailable = true;
   const purchases = new Map();
   let authorizations = 0;
   let settlements = 0;
   return {
     get counts() { return { authorizations, settlements }; },
-    quote: async () => ({ status: 402, terms: quoted }),
+    stopQuoting: () => { quoteAvailable = false; },
+    quote: async () => {
+      if (!quoteAvailable) throw new Error("Quote unavailable");
+      return { status: 402, terms: quoted };
+    },
     authorize: async () => {
       authorizations++;
       return "simulated-authorization";
@@ -32,17 +38,24 @@ function fixture({ quoted = terms, hideStatus = false } = {}) {
 }
 
 async function runPilot(provider, journal) {
-  let entry = journal.get(purchaseId);
+  const store = createX402ReservationStore({
+    read: async key => journal.get(key),
+    compareAndSet: async (key, expected, next) => {
+      assert.equal(expected, null);
+      if (journal.has(key)) return false;
+      journal.set(key, next);
+      return true;
+    }
+  });
+  let entry = await store.get(purchaseId);
   if (!entry) {
     const quote = await provider.quote();
     const { network, amount, scheme } = quote.terms;
     if (quote.status !== 402 || network !== terms.network || scheme !== terms.scheme ||
         !/^[1-9]\d{0,5}$/.test(amount) || BigInt(amount) > spendLimit) return { status: "quote-rejected" };
-    // Read and reserve synchronously after the quote. Another attempt may have reserved while we waited.
-    entry = journal.get(purchaseId);
-    if (!entry) {
-      entry = { network, amount, state: "reserved" };
-      journal.set(purchaseId, entry);
+    const claim = await store.reserve(purchaseId, { network, amount, scheme });
+    entry = claim.reservation;
+    if (claim.acquired) {
       const authorization = await provider.authorize();
       try {
         await provider.purchase(purchaseId, authorization);
@@ -53,12 +66,11 @@ async function runPilot(provider, journal) {
   }
 
   const receipt = await provider.status(purchaseId);
-  if (receipt?.state !== "settled" || receipt.network !== entry.network || receipt.amount !== entry.amount) {
+  if (receipt?.state !== "settled" || receipt.network !== entry.terms.network || receipt.amount !== entry.terms.amount) {
     return { status: "needs-reconciliation" };
   }
   const resource = await provider.retrieve(purchaseId);
   assert.equal(resource.purchaseId, purchaseId);
-  journal.set(purchaseId, { ...entry, state: "delivered" });
   return { status: "delivered", resource };
 }
 
@@ -66,6 +78,7 @@ test("x402 pilot recovers a lost response without another authorization or settl
   const provider = fixture();
   const journal = new Map();
   assert.equal((await runPilot(provider, journal)).status, "delivered");
+  provider.stopQuoting();
   assert.equal((await runPilot(provider, journal)).status, "delivered");
   assert.deepEqual(provider.counts, { authorizations: 1, settlements: 1 });
 });
