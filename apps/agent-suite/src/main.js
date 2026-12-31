@@ -7,7 +7,7 @@ import { createIdleCapitalState, idleCapitalHtml, mountIdleCapital, reconcileIdl
 import { evaluateLiquidityCashflows } from "../../../packages/agent-modules/liquidity-cashflows.js";
 import { meteoraHistoryHtml, currentHistoryReceipt } from "../../../packages/agent-modules/meteora-history-view.js";
 import { readMeteoraPositionReceipt, MAX_POSITION_RECEIPT_BYTES } from "../../../packages/agent-modules/meteora-position-comparison.js";
-import { meteoraComparisonHtml, currentPositionReceipt, positionComparison } from "../../../packages/agent-modules/meteora-comparison-view.js";
+import { meteoraComparisonHtml, currentPositionReceipt, positionComparison, loadMeteoraBaseline, saveMeteoraBaseline } from "../../../packages/agent-modules/meteora-comparison-view.js";
 import { solanaDiscoveryHtml } from "../../../packages/agent-modules/solana-discovery-view.js";
 import { meteoraHtml } from "../../../packages/agent-modules/meteora-view.js";
 import { meteoraPositionHtml } from "../../../packages/agent-modules/meteora-position-view.js";
@@ -100,7 +100,7 @@ const arcPortfolioState = { generation: 0 };
 let meteoraState = { mode: "idle", ...defaultLiquidityFilters, observation: null };
 let meteoraHistoryState = { mode: "idle", history: null, costs: [], cashflows: null };
 let meteoraHistoryRequest = 0;
-let meteoraBaselineState = { receipt: null, error: false };
+let meteoraBaselineState = loadMeteoraBaseline(window.localStorage);
 let meteoraBaselineImport = 0;
 let meteoraPositionState = { mode: "idle", pool: "", user: "", position: "", result: null };
 let idleCapitalState = createIdleCapitalState();
@@ -1016,12 +1016,17 @@ function render() {
       const receipt = currentPositionReceipt(meteoraPositionState.result.observation);
       readMeteoraPositionReceipt(receipt);
       meteoraBaselineState = { receipt, error: false };
+      try { saveMeteoraBaseline(window.localStorage, receipt); }
+      catch { meteoraBaselineState.storageError = true; }
     } catch { meteoraBaselineState = { receipt: null, error: true }; }
     render();
   });
   document.querySelector(".meteora-clear-baseline")?.addEventListener("click", () => {
     ++meteoraBaselineImport;
-    meteoraBaselineState = { receipt: null, error: false };
+    try {
+      saveMeteoraBaseline(window.localStorage, null);
+      meteoraBaselineState = { receipt: null, error: false };
+    } catch { meteoraBaselineState = { ...meteoraBaselineState, storageError: true }; }
     render();
   });
   document.querySelector(".meteora-comparison-download")?.addEventListener("click", () => {
