@@ -45,6 +45,13 @@ export function meteoraComparisonHtml(state, observation) {
       <p>${h(flowLabels[result.capitalFlowState])}</p><p><span>Range status before / after</span>: <code>${h(result.range.before)} / ${h(result.range.after)}</code></p>
       ${result.range.boundsChanged ? '<p>Position bin boundaries changed.</p>' : ""}
       ${result.warnings.includes("PROVIDER_COUNTER_DECREASED") ? '<p>Provider totals decreased; review corrections before interpreting changes.</p>' : ""}
+      ${result.holdingReference ? `<h4>Position principal vs holding baseline tokens</h4>
+      <dl>${[["Current position principal (USD)", result.holdingReference.positionPrincipalUsd],
+        ["Baseline tokens at current implied prices (USD)", result.holdingReference.holdingUsd],
+        ["Position principal minus holding (USD)", result.holdingReference.differenceUsd]]
+        .map(([label, value]) => `<div><dt>${label}</dt><dd>${h(value)}</dd></div>`).join("")}</dl>
+      <p>Uses prices implied by Meteora’s current balances and USD values. Excludes fees, rewards and costs.</p>` :
+      "<p>Holding comparison unavailable. It requires open observations, unchanged indexed deposit and withdrawal totals, and enough balance data to price the baseline tokens.</p>"}
       <button class="meteora-comparison-download" type="button">DOWNLOAD COMPARISON RECEIPT</button></div>` : ""}
-    <p>These are provider data changes, not realized profit or investment returns. Fees and PnL are not added. Costs and the holding benchmark remain unknown. Receipt integrity does not authenticate the source.</p></section>`;
+    <p>These are provider data changes, not realized profit or investment returns. Fees and PnL are not added. Net performance requires independently reconciled costs, prices and cashflows. Receipt integrity does not authenticate the source.</p></section>`;
 }
