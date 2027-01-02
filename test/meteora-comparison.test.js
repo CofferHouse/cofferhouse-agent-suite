@@ -86,3 +86,14 @@ test("comparison HTTP route is stateless, rejects malformed input and supports V
  }
  assert.equal((await handler({method:"GET"},res())).code,405);
 });
+
+test("principal-only holding reference uses later implied prices and requires comparable balances", () => {
+ const { tokenX, tokenY } = observation();
+ const before = { tokenX: {...tokenX, principalAmount:"2"}, tokenY: {...tokenY, principalAmount:"3"} };
+ const after = { tokenX: {...tokenX, principalAmount:"1", principalUsd:"10"}, tokenY: {...tokenY, principalAmount:"7", principalUsd:"14"} };
+ assert.deepEqual(compare(...receipts(before,after)).holdingReference, {
+  holdingUsd:"26", positionPrincipalUsd:"24", differenceUsd:"-2"
+ });
+ assert.equal(compare(...receipts(before,{...after,providerDepositsUsd:"1200"})).holdingReference,null);
+ assert.equal(compare(...receipts(before,{...after,tokenX:{...after.tokenX,principalAmount:"0",principalUsd:"0"}})).holdingReference,null);
+});
