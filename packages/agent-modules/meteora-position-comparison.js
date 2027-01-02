@@ -48,6 +48,26 @@ export function readMeteoraPositionReceipt(receipt) {
   return receipt.observation;
 }
 
+function principalHoldingReference(before, after) {
+  try {
+    let holding = 0n, principal = 0n;
+    for (const key of ["tokenX", "tokenY"]) {
+      const initial = decimal(before[key].principalAmount ?? null);
+      const ending = decimal(after[key].principalAmount ?? null);
+      const usd = decimal(after[key].principalUsd ?? null);
+      if ([initial, ending, usd].includes(null) || (ending === 0n) !== (usd === 0n)) return null;
+      if (initial > 0n) {
+        if (ending === 0n) return null;
+        holding += initial * usd / ending;
+      }
+      principal += usd;
+    }
+    return { holdingUsd: text(holding), positionPrincipalUsd: text(principal), differenceUsd: text(principal - holding) };
+  } catch {
+    return null;
+  }
+}
+
 export function compareMeteoraPositionReceipts(beforeReceipt, afterReceipt) {
   const before = readMeteoraPositionReceipt(beforeReceipt), after = readMeteoraPositionReceipt(afterReceipt);
   const a = validate(before), b = validate(after);
@@ -67,6 +87,9 @@ export function compareMeteoraPositionReceipts(beforeReceipt, afterReceipt) {
   if (boundsChanged === null || before.range.state === "UNKNOWN" || after.range.state === "UNKNOWN") warnings.push("RANGE_UNCONFIRMED");
   if (after.range.state === "OUT_OF_RANGE") warnings.push("POSITION_OUT_OF_RANGE");
   if (after.range.state === "CLOSED") warnings.push("PROVIDER_REPORTS_CLOSED");
+  const open = [before, after].every(o => ["IN_RANGE", "OUT_OF_RANGE"].includes(o.range.state));
+  const holdingReference = capitalFlowState === "NO_CHANGE_OBSERVED" && open
+    ? principalHoldingReference(before, after) : null;
   return {
     schema: "cofferhouse.meteora.position-comparison.v1",
     positionId: before.id, pool: before.pool, position: before.position, queriedUser: before.queriedUser,
@@ -76,6 +99,7 @@ export function compareMeteoraPositionReceipts(beforeReceipt, afterReceipt) {
     providerChangesUsd: Object.fromEntries(metrics.map(name => [name, text(differences[name])])),
     capitalFlowState, netDepositsMinusWithdrawalsUsd: ["CHANGED", "NO_CHANGE_OBSERVED"].includes(capitalFlowState) ? text(deposits - withdrawals) : null,
     range: { before: before.range.state, after: after.range.state, boundsChanged }, warnings,
+    holdingReference,
     costAdjustedPnlUsd: null, holdingBenchmarkUsd: null, netReturnPct: null, realizedProfitUsd: null,
     sourceAuthenticated: false, execution: { enabled: false, signed: false, submitted: false },
     notice: "Differences between two indexed observations, not investment returns. Receipt hashes check integrity, not source authenticity. Provider PnL and lifetime fee changes are not added. Counter values and USD valuations may be corrected or repriced by the provider; no transaction history, costs or holding benchmark is reconciled."
